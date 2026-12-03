@@ -28,6 +28,8 @@ To install:
 1. **Download** the [Philter Desktop setup file](https://philterd.ai/philter-desktop). There is only
    one to choose from; it works on both Intel/AMD and ARM PCs. (The source is open on GitHub, so a
    technical user can also build their own copy; see [Licensing & Support](licensing.md).)
+   To check that the file is genuine before running it, see
+   [How to Check That Your Philter Desktop Download Is Genuine](https://philterd.ai/guides/verify-philter-desktop-download/).
 2. **Double-click** the downloaded file to start the setup wizard. It first asks whether to install
    **for me only** or **for all users**; choose **Install for me only**, which needs no administrator
    permission.
