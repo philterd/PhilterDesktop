@@ -188,6 +188,39 @@ namespace PhilterDesktop
         }
 
         /// <summary>
+        /// The spans that no longer line up with <paramref name="inputPath"/>: the field at the span's
+        /// ordinal doesn't hold its saved text at its offsets, or the file no longer has that field. Field
+        /// ordinals match <see cref="Redact"/> and <see cref="ApplySpans"/>, so a span saved before a row
+        /// was added or removed is reported instead of being applied to another row's field.
+        /// </summary>
+        public static List<RedactionSpanEntity> FindUnmatched(string inputPath, IReadOnlyList<RedactionSpanEntity> spans)
+        {
+            Dictionary<int, List<RedactionSpanEntity>> byField = spans
+                .GroupBy(s => s.ParagraphIndex)
+                .ToDictionary(g => g.Key, g => g.ToList());
+            var unmatched = new List<RedactionSpanEntity>();
+
+            int fieldIndex = 0;
+            using (var reader = new StreamReader(inputPath))
+            using (var parser = new CsvParser(reader, ReadConfig()))
+            {
+                while (parser.Read())
+                {
+                    foreach (string field in parser.Record ?? Array.Empty<string>())
+                    {
+                        if (byField.Remove(fieldIndex++, out List<RedactionSpanEntity>? fieldSpans))
+                        {
+                            unmatched.AddRange(TextSpanAnchoring.Unmatched(field, fieldSpans));
+                        }
+                    }
+                }
+            }
+
+            unmatched.AddRange(byField.Values.SelectMany(s => s)); // fields the file no longer has
+            return unmatched;
+        }
+
+        /// <summary>
         /// Scans each field independently (exactly as <see cref="Redact"/> does) and returns residual
         /// detections — used by post-redaction verification so it matches per-field redaction instead of
         /// scanning the serialized file as one blob. Streams row by row; field ordinals match Redact's.
