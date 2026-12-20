@@ -96,6 +96,52 @@ file…** in the same window.
 A license covers the number of people you bought it for. Philter Desktop doesn't count or enforce seats;
 please enter it only on computers used by people your purchase covers.
 
+### Licensing many computers at once
+
+To license Philter Desktop for everyone on a computer without entering it per user (for example, when
+deploying a multi-seat work license to many PCs), place the license file from
+**[account.philterd.ai](https://account.philterd.ai)** at:
+
+```
+%ProgramData%\Philterd\PhilterDesktop\license.txt
+```
+
+Each Windows user's copy of Philter Desktop imports it the next time it starts, before the
+personal-or-work screen would appear, so they never see that screen. From then on it behaves like a
+license entered by hand, including the monthly check. A few details:
+
+- **A different location.** To keep the file elsewhere, such as a network share, set this machine
+  policy value to its path. Environment variables such as `%SystemDrive%` are expanded. The same value
+  under `HKEY_CURRENT_USER` is ignored.
+
+    ```
+    HKEY_LOCAL_MACHINE\SOFTWARE\Policies\PhilterDesktop
+        LicenseFile  (String) = \\server\share\philter-license.txt
+    ```
+
+- **Each file is imported once per user.** If a license from the file is later removed (for example,
+  it was refunded and the monthly check removes it), the same file isn't imported again. To roll out a
+  renewal, replace the file with the new one; a different file is imported.
+- **A user's own license is kept** if it runs at least as long as the file's. One that ends sooner is
+  replaced, and if a kept license is later removed, the file's license takes over.
+- **Problems never stop Philter Desktop from starting.** A missing, empty, invalid, or expired file is
+  skipped silently, and an unreachable network path is given up on after a few seconds. If no file
+  could be read at startup (for example, Philter Desktop started at sign-in before the network share
+  was reachable), it looks again before showing the personal-or-work screen. With logging turned on,
+  the log records what happened to the file.
+
+**From the installer.** Add `/LICENSEFILE="C:\path\license.txt"` to the setup command to copy the file
+to the default location, for both per-user and `/ALLUSERS` installs. If the file isn't there, setup
+stops without installing, writes the reason to its `/LOG`, and exits with a non-zero code. Uninstalling
+removes the copy it placed.
+
+```
+PhilterDesktop-Setup-<version>.exe /VERYSILENT /SUPPRESSMSGBOXES /ALLUSERS /LICENSEFILE="C:\Deploy\license.txt"
+```
+
+As with a license entered by hand, seats aren't counted or enforced: deploy the file only to computers
+used by people your purchase covers.
+
 ## A note for IT departments
 
 Philter Desktop runs entirely on the user's machine and stores its data locally (encrypted; see

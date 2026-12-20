@@ -123,6 +123,9 @@ A few more options you can add if you need them:
   silently).
 - **`/LOG="C:\Some\Folder\install.log"`** writes a record of what the installer did, which is the
   first thing to look at if a silent install did not produce what you expected.
+- **`/LICENSEFILE="C:\Some\Folder\license.txt"`** licenses Philter Desktop for work use for everyone
+  on the PC, so nobody has to enter the license themselves. See
+  [Licensing many computers at once](licensing.md#licensing-many-computers-at-once).
 - **`/NORESTART`** stops the PC from restarting on its own. A silent install restarts Windows
   automatically in the rare case that installing the Visual C++ Runtime needs it; with this option,
   restart when convenient instead (redacting with name detection may fail until you do).

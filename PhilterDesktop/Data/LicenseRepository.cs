@@ -34,11 +34,32 @@ namespace PhilterData
     /// Keeps the license token in its own collection of the encrypted database, apart from the settings
     /// record so the Settings dialog's save can never overwrite a refresh made while it was open.
     /// </summary>
+    /// <summary>The machine-wide license file this user's copy last handled, by hash of its trimmed text.</summary>
+    public class LicenseFileEntity
+    {
+        public int Id { get; set; } = 1;
+
+        public string Hash { get; set; } = string.Empty;
+
+        /// <summary>Skipped for the user's own longer license, so it's looked at again if that one goes.</summary>
+        public bool KeptExisting { get; set; }
+    }
+
     public class LicenseRepository : LiteDbRepository<LicenseEntity>
     {
+        // Kept apart from the license itself so removing the license doesn't forget the handled file.
+        private readonly ILiteCollection<LicenseFileEntity> _handledFile;
+
         public LicenseRepository(LiteDatabase database) : base(database, "license")
         {
+            _handledFile = database.GetCollection<LicenseFileEntity>("license_file");
         }
+
+        /// <summary>The machine-wide license file last handled, or null.</summary>
+        public LicenseFileEntity? GetHandledFile() => _handledFile.FindById(1);
+
+        public void SetHandledFile(string hash, bool keptExisting) =>
+            _handledFile.Upsert(new LicenseFileEntity { Id = 1, Hash = hash, KeptExisting = keptExisting });
 
         /// <summary>The stored license, with its refresh time back in UTC (LiteDB returns dates as local time).</summary>
         public LicenseEntity? Get()

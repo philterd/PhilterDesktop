@@ -119,6 +119,8 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 ; stale binaries first (see PrepareToInstall). HKA follows the install mode: HKLM for all-users,
 ; HKCU for per-user.
 Root: HKA; Subkey: "Software\Philterd\Philter Desktop"; ValueType: string; ValueName: "InstalledArch"; ValueData: "{code:GetCurrentArch}"; Flags: uninsdeletevalue uninsdeletekeyifempty
+; Where /LICENSEFILE's copy went, so uninstall removes only a file this setup placed.
+Root: HKA; Subkey: "Software\Philterd\Philter Desktop"; ValueType: string; ValueName: "LicenseFileCopied"; ValueData: "{code:MachineLicensePath}"; Flags: uninsdeletevalue uninsdeletekeyifempty; Check: LicenseFileGiven
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
@@ -164,6 +166,57 @@ begin
   end;
 end;
 
+// /LICENSEFILE="path": a license file to place for every user of this computer, where the app imports it.
+function LicenseFileParam: string;
+begin
+  Result := Trim(ExpandConstant('{param:LICENSEFILE|}'));
+  if Result <> '' then
+    Result := ExpandFileName(Result);
+end;
+
+function LicenseFileGiven: Boolean;
+begin
+  Result := LicenseFileParam <> '';
+end;
+
+function MachineLicensePath(Param: string): string;
+begin
+  Result := ExpandConstant('{commonappdata}\Philterd\PhilterDesktop\license.txt');
+end;
+
+// Fails early (exit code 1) rather than installing without the license that was asked for.
+function InitializeSetup: Boolean;
+begin
+  Result := True;
+  if LicenseFileGiven and not FileExists(LicenseFileParam) then
+  begin
+    Log('The license file given with /LICENSEFILE was not found: ' + LicenseFileParam);
+    // A silent install never waits on a dialog; the log and exit code carry the reason.
+    if not WizardSilent then
+      SuppressibleMsgBox('The license file given with /LICENSEFILE was not found:' + #13#10 + #13#10 +
+      LicenseFileParam, mbCriticalError, MB_OK, IDOK);
+    Result := False;
+  end;
+end;
+
+// Copies the /LICENSEFILE file before installing; a failure stops setup (exit code 7) with the reason.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Dest: string;
+begin
+  Result := '';
+  if not LicenseFileGiven then
+    exit;
+  Dest := MachineLicensePath('');
+  if ForceDirectories(ExtractFileDir(Dest)) and FileCopy(LicenseFileParam, Dest, False) then
+    Log('Copied the license file to ' + Dest)
+  else
+  begin
+    Result := 'Setup could not copy the license file to ' + Dest + '.';
+    Log(Result);
+  end;
+end;
+
 // The desktop shortcut's Check: the wizard's ticked default applies, but a silent install needs it asked for.
 function DesktopIconWanted: Boolean;
 begin
@@ -172,10 +225,19 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  DataDir: string;
+  DataDir, LicenseFile: string;
 begin
   if CurUninstallStep = usUninstall then
   begin
+    // Remove the machine-wide license file only if /LICENSEFILE placed it, and its folders if now empty.
+    if RegQueryStringValue(HKA, 'Software\Philterd\Philter Desktop', 'LicenseFileCopied', LicenseFile) and
+       (LicenseFile <> '') then
+    begin
+      DeleteFile(LicenseFile);
+      RemoveDir(ExtractFileDir(LicenseFile));
+      RemoveDir(ExtractFileDir(ExtractFileDir(LicenseFile)));
+    end;
+
     // Always remove the auto-start entry on uninstall, however it was set.
     RegDeleteValue(HKEY_CURRENT_USER,
       'Software\Microsoft\Windows\CurrentVersion\Run', 'PhilterDesktop');

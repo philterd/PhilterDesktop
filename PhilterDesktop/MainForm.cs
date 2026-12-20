@@ -52,6 +52,8 @@ namespace PhilterDesktop
         private DateTime? _lastUpdateCheckUtc; // last successful check this run
         private bool _updateCheckRunning;
         private bool _licenseRefreshRunning;
+        private MachineLicenseImport? _machineLicenseResult;
+        private DateTime _machineLicenseTriedUtc;
         private bool _windowShownOnce;
         private bool _usageScreenOpen;
         private DateTime? _usageChosenUtc; // when a choice was last made on the usage screen in this run
@@ -1131,6 +1133,9 @@ namespace PhilterDesktop
             // single-instance and is the only processor of the queue, so this can't disturb live work.
             RecoverInterruptedQueueItems();
 
+            // Before the window is shown, so a deployed license keeps the usage screen away.
+            ImportMachineLicenseFile();
+
             redactionQueueTimer.Start();
             AdjustColumns();
             LoadRedactionQueue();
@@ -1492,6 +1497,13 @@ namespace PhilterDesktop
                 return;
             }
             bool licensed = CurrentWorkLicense() is not null;
+            // About to show the screen: look again for a deployed license missed at start (e.g. at sign-in).
+            if (!licensed && UsageChoice.ShouldOfferOnOpen(false, _usageChosenUtc, DateTime.UtcNow) &&
+                MachineLicenseFile.ShouldRetry(_machineLicenseResult, _machineLicenseTriedUtc, DateTime.UtcNow))
+            {
+                ImportMachineLicenseFile();
+                licensed = CurrentWorkLicense() is not null;
+            }
             if (!UsageChoice.ShouldOfferOnOpen(licensed, _usageChosenUtc, DateTime.UtcNow))
             {
                 ShowPendingUpdate();
@@ -2164,6 +2176,37 @@ namespace PhilterDesktop
             catch
             {
                 return null;
+            }
+        }
+
+        // Imports the administrator's machine-wide license file for this user, if there is one. At start,
+        // and again before the usage screen if nothing was found then.
+        private void ImportMachineLicenseFile()
+        {
+            if (!IsInteractiveGui)
+            {
+                return;
+            }
+            string path = MachineLicenseFile.DefaultPath;
+            _machineLicenseTriedUtc = DateTime.UtcNow;
+            _machineLicenseResult = null;
+            try
+            {
+                path = MachineLicenseFile.ResolvePath(MachineLicenseFile.ReadPolicyValue(), path);
+                MachineLicenseImport result = MachineLicenseFile.ImportAtStartup(
+                    _workLicense, path, MachineLicenseFile.ReadTimeout, DateTime.UtcNow);
+                _machineLicenseResult = result;
+                if (_loggingEnabled && MachineLicenseFile.ShouldLog(result))
+                {
+                    Logger.LogInfo($"Machine license file {path}: {result}");
+                }
+            }
+            catch (Exception ex)
+            {
+                if (_loggingEnabled)
+                {
+                    Logger.LogError($"Machine license file {path} import failed", ex);
+                }
             }
         }
 
