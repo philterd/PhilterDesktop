@@ -341,50 +341,29 @@ namespace PhilterDesktop.Tests
             Assert.Contains("Close", ok.Text); // the single button just closes in view-only mode
         });
 
-        // About's View licenses shows both texts offline (the bundled Apache components need a copy to hand).
+        // About's View licenses shows the Apache text offline (the bundled Apache components need a copy to
+        // hand) and links the EULA on philterd.ai.
         [Fact]
-        public void LicenseForm_ViewOnly_LoadsBothLicenseTexts() => Sta(() =>
+        public void LicenseForm_ViewOnly_LoadsTheApacheTextAndLinksTheEula() => Sta(() =>
         {
             using var f = new LicenseForm(viewOnly: true);
             _ = f.Handle;
             const System.Reflection.BindingFlags Flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
             var apache = (System.Windows.Forms.TextBox)typeof(LicenseForm).GetField("_licenseBody", Flags)!.GetValue(f)!;
-            var eula = (System.Windows.Forms.TextBox)typeof(LicenseForm).GetField("_eulaBody", Flags)!.GetValue(f)!;
+            var eula = (System.Windows.Forms.LinkLabel)typeof(LicenseForm).GetField("_eulaLink", Flags)!.GetValue(f)!;
             Assert.Contains("Apache License", apache.Text);                    // the embedded Apache 2.0 text
-            // The EULA is loaded from the loose philterd-eula.txt next to the exe; either the agreement
-            // text or the fallback pointer mentions Philterd, so the box is never empty.
-            Assert.Contains("Philterd", eula.Text, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(LicenseForm.EulaUrl, eula.Text);
         });
 
-        // Both boxes must show their line breaks: bare LFs render as nothing in a TextBox, joining words.
+        // The Apache text must show its line breaks: bare LFs render as nothing in a TextBox, joining words.
         [Fact]
-        public void LicenseForm_LicenseTexts_UseCrLfLineBreaks() => Sta(() =>
+        public void LicenseForm_ApacheText_UsesCrLfLineBreaks() => Sta(() =>
         {
             using var f = new LicenseForm(viewOnly: true);
             _ = f.Handle;
             const System.Reflection.BindingFlags Flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-            foreach (string field in new[] { "_licenseBody", "_eulaBody" })
-            {
-                string text = ((System.Windows.Forms.TextBox)typeof(LicenseForm).GetField(field, Flags)!.GetValue(f)!).Text;
-                Assert.DoesNotMatch(@"(?<!\r)\n|\r(?!\n)", text); // no bare LF or CR
-            }
-        });
-
-        [SkippableFact]
-        public void LicenseForm_EulaFile_KeepsItsLineBreaksOnScreen() => Sta(() =>
-        {
-            string path = Path.Combine(AppContext.BaseDirectory, "philterd-eula.txt");
-            Skip.IfNot(File.Exists(path), "EULA file not copied next to the test binaries");
-            string firstLine = File.ReadLines(path).First(l => l.Length > 0);
-
-            using var f = new LicenseForm();
-            _ = f.Handle;
-            var eula = (System.Windows.Forms.TextBox)typeof(LicenseForm)
-                .GetField("_eulaBody", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(f)!;
-            Assert.StartsWith(firstLine + "\r\n", eula.Text);
-            // The native control (not TextBox.Lines, which splits in managed code) puts line 2 below line 1.
-            int secondLineStart = eula.Text.IndexOf("\r\n", StringComparison.Ordinal) + 2;
-            Assert.True(eula.GetLineFromCharIndex(secondLineStart) > 0, "the EULA's second line is drawn on its first");
+            string text = ((System.Windows.Forms.TextBox)typeof(LicenseForm).GetField("_licenseBody", Flags)!.GetValue(f)!).Text;
+            Assert.DoesNotMatch(@"(?<!\r)\n|\r(?!\n)", text); // no bare LF or CR
         });
 
         [Theory]
@@ -411,9 +390,9 @@ namespace PhilterDesktop.Tests
         });
 
         [Fact]
-        public void LicenseForm_IsResizable_WithButtonsPinnedToBottom() => Sta(() =>
+        public void LicenseForm_ViewOnly_IsResizable_WithButtonsPinnedToBottom() => Sta(() =>
         {
-            using var f = new LicenseForm();
+            using var f = new LicenseForm(viewOnly: true);
             _ = f.Handle;
             const System.Reflection.BindingFlags Flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
             var agree = (System.Windows.Forms.Button)typeof(LicenseForm).GetField("_agree", Flags)!.GetValue(f)!;

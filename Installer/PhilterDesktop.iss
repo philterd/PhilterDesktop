@@ -87,15 +87,14 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-; Arch-neutral payload, stored once: the bundled PhEye name-detection model and the EULA text.
+; Arch-neutral payload, stored once: the bundled PhEye name-detection model.
 Source: "{#SharedDir}\Models\*"; DestDir: "{app}\Models"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#SharedDir}\philterd-eula.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 ; Arch-specific payload: the app, its dependencies, and the native libs (ONNX Runtime, PDFium,
 ; SkiaSharp) that publish flattens to the app root. Test IsArm64 FIRST: on Windows-on-ARM
 ; IsX64Compatible is also true (x64 emulation), so "not IsArm64" is the correct x64 guard.
-Source: "{#PublishDirArm64}\*"; DestDir: "{app}"; Excludes: "Models\*,philterd-eula.txt"; Check: IsArm64; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#PublishDirX64}\*"; DestDir: "{app}"; Excludes: "Models\*,philterd-eula.txt"; Check: not IsArm64; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#PublishDirArm64}\*"; DestDir: "{app}"; Excludes: "Models\*"; Check: IsArm64; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#PublishDirX64}\*"; DestDir: "{app}"; Excludes: "Models\*"; Check: not IsArm64; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [InstallDelete]
 ; Publish flattens the native libraries to the app root, so the copy step overwrites them by name and
@@ -108,6 +107,8 @@ Type: files; Name: "{app}\*.arm64.dll"; Check: not IsArm64
 Type: files; Name: "{app}\*_arm64_*.dll"; Check: not IsArm64
 Type: files; Name: "{app}\*.amd64.dll"; Check: IsArm64
 Type: files; Name: "{app}\*_amd64_*.dll"; Check: IsArm64
+; Releases before 1.5.0 shipped a copy of the EULA; the app now links to the live one on philterd.ai.
+Type: files; Name: "{app}\philterd-eula.txt"
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"

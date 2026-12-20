@@ -24,7 +24,7 @@ namespace PhilterDesktop
         bool HasAccepted(string key);
         void RememberAccepted(string key);
 
-        /// <summary>A stored string value (e.g. the accepted EULA version), or null if absent.</summary>
+        /// <summary>A stored string value (e.g. the app version the EULA was accepted at), or null if absent.</summary>
         string? GetValue(string key);
         void SetValue(string key, string value);
     }
@@ -85,8 +85,8 @@ namespace PhilterDesktop
         /// <summary>License / EULA acceptance flag (kept as "EulaAccepted" for continuity).</summary>
         internal const string LicenseKey = "EulaAccepted";
 
-        /// <summary>The EULA version the user last agreed to (a record only; absent for pre-versioning acceptances).</summary>
-        internal const string LicenseVersionKey = "EulaAcceptedVersion";
+        /// <summary>When the user last agreed (UTC, round-trip format); a record only.</summary>
+        internal const string LicenseTimeKey = "EulaAcceptedUtc";
 
         /// <summary>The app version at which the user last agreed; any other version asks again.</summary>
         internal const string LicenseAppVersionKey = "EulaAcceptedAppVersion";

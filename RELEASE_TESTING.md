@@ -67,18 +67,12 @@ experience, a real PDF, and a couple of GUI interactions.
       **`incl. name detection`**. This proves the bundled name model and its native ONNX runtime actually
       load and redact on the clean machine. If it says `UNAVAILABLE` / `name detection NOT tested`, the
       packaged build is missing the model — fail the release and rebuild.
-- [ ] Confirm the shipped license agreement is current (needs network):
-
-      .\PhilterDesktop.exe --smoketest
-
-      It prints **`PASS: the bundled EULA matches ...`** (exit `0`). A FAIL means the installer shipped a
-      stale `philterd-eula.txt` — rebuild so it re-downloads the current EULA.
 - [ ] **Upgrading asks for the license once.** Install this release over the previous one: opening the
       upgraded app shows the license screen, and after **I Agree** it doesn't show again. (Every release
       asks once, whether or not the terms changed.)
-- [ ] If this release changes the license terms: the EULA's **`Version X.Y`** line (under the title, in
-      both `philterd-eula.md` and `philterd-eula.txt` on the website) was bumped and published *before*
-      building.
+- [ ] On the license screen, the **https://philterd.ai/philterd-eula/** link opens the current agreement
+      in the default browser. (The app ships no copy of the EULA, so changes to it on the website need no
+      new release.) **I Agree** is greyed out until the link is clicked, then becomes clickable.
 
 ## Part 3 — Functional smoke (manual GUI + PDF)
 

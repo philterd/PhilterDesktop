@@ -138,11 +138,13 @@ the question (see
 
 ## Your first time opening the program
 
-The very first time you run Philter Desktop, it shows a **license** screen with the **Philterd
-Commercial License Agreement** (the license for the official build), and a link to the **Apache License
-2.0** that covers the open-source code. Read it and click **I Agree** to continue (or **I Disagree** to
-close the program). Each new version of Philter Desktop shows this screen once more, the first time you
-open it after updating, so you always know the terms the version you're using comes with.
+The very first time you run Philter Desktop, it shows a **license** screen with a link to the
+**Philterd Commercial License Agreement** (the license for the official build), which opens the current
+agreement on philterd.ai in your web browser, and a link to the **Apache License 2.0** that covers the
+open-source code. Open the agreement and read it; **I Agree** becomes available once you've clicked
+the link. Click **I Agree** to continue (or **I Disagree** to close the program). Each new version of
+Philter Desktop shows this screen once more, the first time you open it after updating, so you always
+know the terms the version you're using comes with.
 
 Then, when you start Philter Desktop and its window opens, a short screen covers two things. If
 Philter Desktop keeps running in the system tray (for example, watching folders), it appears the first

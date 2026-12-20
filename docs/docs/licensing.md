@@ -23,9 +23,9 @@ explains how the **free and open-source software** and the **paid official produ
 
 !!! info "Reading the license agreement in the app"
     You can read the licenses at any time from inside Philter Desktop: go to **Help → About** and click
-    **View licenses**. It shows both the
-    [Philterd Commercial License Agreement](https://philterd.ai/philterd-eula) (the EULA) and the
-    Apache License 2.0 for the open-source code, and works offline. The same About box has **Third-party
+    **View licenses**. It shows the Apache License 2.0 for the open-source code (this works offline) and
+    a link to the [Philterd Commercial License Agreement](https://philterd.ai/philterd-eula) (the EULA),
+    which opens the current agreement on philterd.ai in your web browser. The same About box has **Third-party
     notices** and **Third-party licenses** links: the first lists the open-source components Philter
     Desktop includes, and the second has the full text of each one's license. The installation folder
     also contains `LICENSE.txt`, `NOTICE.txt`, and `THIRD-PARTY-LICENSES.txt`.
@@ -55,10 +55,10 @@ For example:
 | An employee redacting files for their job on a personal laptop | Yes |
 
 The full definitions are in section 4.6 of the
-[Philterd Commercial License Agreement](https://philterd.ai/philterd-eula). The agreement has a
-version number at the top. When a new version of Philter Desktop comes with a newer agreement, Philter
-Desktop shows it once the first time you open the new version, so you can review and accept the updated
-terms. The subscription permits work use and includes:
+[Philterd Commercial License Agreement](https://philterd.ai/philterd-eula). Philter Desktop
+links to the agreement on philterd.ai rather than including a copy, so the link always opens the
+current terms. The first time you open each new version of Philter Desktop, it asks you to accept the
+agreement again. The subscription permits work use and includes:
 
 - **Support**: a direct line to the people who build Philter Desktop, for setup, policy, or workflow
   questions. Email **[support@philterd.ai](mailto:support@philterd.ai)**.

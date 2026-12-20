@@ -11,6 +11,10 @@ All notable changes to Philter Desktop are recorded here, newest first.
 
 - **Changed:** **Redact with Preview** now opens a small window for choosing the document: click
   **Browse…** or drop a file on it.
+- **Changed:** the license screen links to the Philterd Commercial License Agreement on philterd.ai
+  instead of showing a copy, so the link always opens the current agreement in your web browser.
+  **I Agree** becomes available once you've opened the link.
+  **Help → About → View licenses** links to it too.
 
 - **Improved:** document path fields show the end of a long path, so the file name stays visible.
 

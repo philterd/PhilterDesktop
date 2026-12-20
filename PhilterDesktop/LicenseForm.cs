@@ -14,16 +14,17 @@
  * limitations under the License.
  */
 
+using System.Globalization;
 using System.Reflection;
 
 namespace PhilterDesktop
 {
     /// <summary>
-    /// The license dialog. At the gate it shows the <b>Philterd Commercial License Agreement</b> (the EULA
-    /// governing the official build) behind an "I Agree" / "I Disagree" choice, with a link to the
-    /// <b>Apache License 2.0</b> that covers the source code. Acceptance is recorded with the EULA's version,
-    /// so the gate returns only when a release ships a newer EULA. From the About box's View licenses link (see
-    /// <paramref name="viewOnly"/>) it shows both texts. Both display offline.
+    /// The license dialog. At the gate it links the <b>Philterd Commercial License Agreement</b> (the EULA
+    /// governing the official build), which opens on philterd.ai so users always read the current terms, behind
+    /// an "I Agree" / "I Disagree" choice (I Agree is enabled once the link has been clicked), with a link to the <b>Apache License 2.0</b> that covers the source
+    /// code. Acceptance is recorded per app version, with the time. From the About box's View licenses link (see
+    /// <paramref name="viewOnly"/>) it shows the Apache text (offline) and the EULA link.
     /// </summary>
     public partial class LicenseForm : Form
     {
@@ -32,14 +33,25 @@ namespace PhilterDesktop
         /// <summary>The Apache License 2.0 for Philter Desktop's source code, in the GitHub repository.</summary>
         internal const string ApacheLicenseUrl = "https://github.com/philterd/PhilterDesktop/blob/main/LICENSE";
 
+        /// <summary>The Philterd Commercial License Agreement, published on philterd.ai.</summary>
+        internal const string EulaUrl = "https://philterd.ai/philterd-eula/";
+
         internal const string ApacheLinkText = "Philter Desktop's source code is open source under the Apache License 2.0.";
         private const string ApacheLinkWords = "Apache License 2.0";
 
         internal const string GateTitle = "License Agreement";
-        internal const string GateSubtitle = "Please read the license agreement for Philter Desktop. To continue, click I Agree.";
+        internal const string GateSubtitle = "Open and read the license agreement, then click I Agree.";
         internal const string ViewTitle = "Licenses";
         internal const string ViewSubtitle =
             "The open-source license for Philter Desktop's source code, and the license agreement for the official build.";
+
+        internal const string GateIntro =
+            "Philter Desktop is licensed under the Philterd Commercial License Agreement. " +
+            "By clicking I Agree, you accept its terms.";
+        internal const string ViewIntro = "The official build of Philter Desktop is licensed under this agreement.";
+
+        // The URL is the link text, so it can still be typed in if no browser opens.
+        internal const string EulaLinkText = "Read the agreement at " + EulaUrl;
 
         public LicenseForm() : this(viewOnly: false)
         {
@@ -57,8 +69,13 @@ namespace PhilterDesktop
             ModernTheme.MakePrimary(_agree);
             StyleChrome();
 
-            // At the gate only the EULA is shown, since it's the only agreement accepted; the Apache License
-            // (a grant of permissions, nothing to accept) is a link. The view from About shows both texts offline.
+            // The EULA is read on philterd.ai, so changes to it reach users without a new release.
+            _eulaLink.Text = EulaLinkText;
+            _eulaLink.LinkArea = new LinkArea(EulaLinkText.IndexOf(EulaUrl, StringComparison.Ordinal), EulaUrl.Length);
+            _eulaIntro.Text = viewOnly ? ViewIntro : GateIntro;
+
+            // The Apache License (a grant of permissions, nothing to accept) is a link at the gate; the view
+            // from About shows its text offline.
             _apacheLink.Text = ApacheLinkText;
             _apacheLink.LinkArea = new LinkArea(ApacheLinkText.IndexOf(ApacheLinkWords, StringComparison.Ordinal), ApacheLinkWords.Length);
             ShowsApacheText = viewOnly;
@@ -72,14 +89,14 @@ namespace PhilterDesktop
             }
             else
             {
-                // The header names the agreement, so the reading pane needs no heading of its own.
+                // The header and intro name the agreement, so it needs no heading of its own.
                 _licenseHeading.Visible = false;
                 _licenseFrame.Visible = false;
                 _eulaHeading.Visible = false;
-                _body.RowStyles[1] = new RowStyle(SizeType.Absolute, 0F); // the EULA takes the freed height
+                _body.RowStyles[1] = new RowStyle(SizeType.Absolute, 0F);
+                FormBorderStyle = FormBorderStyle.FixedDialog;
+                MinimumSize = Size.Empty;
             }
-            _eulaBody.Text = ForTextBox(ReadEula());
-            _eulaBody.Select(0, 0);
 
             if (viewOnly)
             {
@@ -91,32 +108,68 @@ namespace PhilterDesktop
             else
             {
                 // Agreeing takes a deliberate click (or Alt+A), so a stray Enter can't accept the terms.
-                // Focus starts in the agreement, not on a button Enter or Space would press.
+                // Focus starts on the agreement's link, not on a button Enter or Space would press.
+                // I Agree stays disabled until the agreement has been opened.
                 AcceptButton = null;
-                ActiveControl = _eulaBody;
+                _agree.Enabled = false;
+                ActiveControl = _eulaLink;
             }
         }
 
-        /// <summary>Keeps the dialog on screen at high display scaling.</summary>
+        /// <summary>Fits the gate to its content and keeps the dialog on screen at high display scaling.</summary>
         protected override void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
+            if (!ShowsApacheText)
+            {
+                FitHeightToContent();
+            }
             UiState.FitToScreen(this);
+        }
+
+        // The gate has no reading pane to stretch, so it is only as tall as its content.
+        private void FitHeightToContent()
+        {
+            int height = _root.GetPreferredSize(new Size(ClientSize.Width, 0)).Height;
+            if (height > 0)
+            {
+                ClientSize = new Size(ClientSize.Width, height);
+            }
         }
 
         /// <summary>Whether the Apache License text is shown (the view from About) rather than linked (the gate).</summary>
         internal bool ShowsApacheText { get; }
 
-        private void ApacheLink_LinkClicked(object? sender, LinkLabelLinkClickedEventArgs e)
+        /// <summary>Opens a URL in the default browser; false if it couldn't. Swappable so tests open nothing.</summary>
+        internal static Func<string, bool> OpenInBrowser { get; set; } = OpenWithShell;
+
+        private static bool OpenWithShell(string url)
         {
             try
             {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = ApacheLicenseUrl, UseShellExecute = true });
-                _apacheLink.LinkVisited = true;
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = url, UseShellExecute = true });
+                return true;
             }
             catch
             {
-                // best effort: opening a browser shouldn't break the license screen
+                return false; // best effort: the URL is on screen to type in
+            }
+        }
+
+        private void EulaLink_LinkClicked(object? sender, LinkLabelLinkClickedEventArgs e)
+        {
+            Open(_eulaLink, EulaUrl);
+            // Enabled even if no browser opened: the URL is on screen, and offline PCs must still be able to agree.
+            _agree.Enabled = true;
+        }
+
+        private void ApacheLink_LinkClicked(object? sender, LinkLabelLinkClickedEventArgs e) => Open(_apacheLink, ApacheLicenseUrl);
+
+        private static void Open(LinkLabel link, string url)
+        {
+            if (OpenInBrowser(url))
+            {
+                link.LinkVisited = true;
             }
         }
 
@@ -129,16 +182,15 @@ namespace PhilterDesktop
             _headerDivider.BackColor = ModernTheme.Border;
             _footerDivider.BackColor = ModernTheme.Border;
             _apacheLink.ForeColor = ModernTheme.SubtleText;
-            _apacheLink.LinkColor = ModernTheme.Accent;
-            _apacheLink.ActiveLinkColor = ModernTheme.Accent;
-            foreach ((Panel frame, Panel inner, TextBox text) in new[]
-                     { (_licenseFrame, _licenseInner, _licenseBody), (_eulaFrame, _eulaInner, _eulaBody) })
+            foreach (LinkLabel link in new[] { _apacheLink, _eulaLink })
             {
-                frame.BackColor = ModernTheme.Border;
-                inner.BackColor = ModernTheme.Surface;
-                text.BorderStyle = BorderStyle.None;
-                text.BackColor = ModernTheme.Surface;
+                link.LinkColor = ModernTheme.Accent;
+                link.ActiveLinkColor = ModernTheme.Accent;
             }
+            _licenseFrame.BackColor = ModernTheme.Border;
+            _licenseInner.BackColor = ModernTheme.Surface;
+            _licenseBody.BorderStyle = BorderStyle.None;
+            _licenseBody.BackColor = ModernTheme.Surface;
 
             if (Icon is not null)
             {
@@ -186,19 +238,17 @@ namespace PhilterDesktop
         }
 
         /// <summary>
-        /// Persists that the user accepted, at this app version, and which EULA version they saw (when it declares
-        /// one).
+        /// Persists that the user accepted, at this app version, and when (the terms in force then are the ones
+        /// on philterd.ai at that time).
         /// </summary>
-        public static void RememberAccepted() => RememberAccepted(UpdateChecker.CurrentVersion(), BundledEula.Version());
+        public static void RememberAccepted() => RememberAccepted(UpdateChecker.CurrentVersion(), DateTime.UtcNow);
 
-        internal static void RememberAccepted(Version appVersion, Version? bundledVersion)
+        internal static void RememberAccepted(Version appVersion, DateTime nowUtc)
         {
             Acknowledgements.Store.RememberAccepted(Acknowledgements.LicenseKey);
             Acknowledgements.Store.SetValue(Acknowledgements.LicenseAppVersionKey, ThreeParts(appVersion).ToString());
-            if (bundledVersion is not null)
-            {
-                Acknowledgements.Store.SetValue(Acknowledgements.LicenseVersionKey, bundledVersion.ToString());
-            }
+            Acknowledgements.Store.SetValue(Acknowledgements.LicenseTimeKey,
+                nowUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture));
         }
 
         // A Windows TextBox only breaks lines on CRLF; bare LFs (as in a file checked out with Unix line
@@ -224,11 +274,5 @@ namespace PhilterDesktop
                 return "(license text unavailable)";
             }
         }
-
-        // Reads the bundled EULA. Falls back to a short pointer rather than throwing if the file is missing,
-        // so the gate still renders.
-        private static string ReadEula() =>
-            BundledEula.ReadText() ??
-            "The Philterd Commercial License Agreement is available at https://philterd.ai/philterd-eula.txt.";
     }
 }

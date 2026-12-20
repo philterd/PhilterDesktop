@@ -190,7 +190,7 @@ namespace PhilterDesktop.Tests
         public void Keys_AreDistinctFromTheOtherAcknowledgements()
         {
             string[] keys = { UsageChoice.ChoiceKey, UsageChoice.ChoiceTimeKey, Acknowledgements.LicenseKey,
-                              Acknowledgements.LicenseVersionKey, Acknowledgements.RedactionNoticeKey };
+                              Acknowledgements.LicenseTimeKey, Acknowledgements.RedactionNoticeKey };
             Assert.Equal(keys.Length, keys.Distinct().Count());
         }
 

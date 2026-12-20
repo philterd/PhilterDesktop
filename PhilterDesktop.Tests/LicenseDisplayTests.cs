@@ -22,8 +22,8 @@ using Xunit;
 namespace PhilterDesktop.Tests
 {
     /// <summary>
-    /// How licenses reach the user: the acceptance screen shows only the EULA (the one agreement accepted)
-    /// with a link to the Apache License; About's View licenses shows both texts; LICENSE and NOTICE ship next to
+    /// How licenses reach the user: the acceptance screen links the EULA on philterd.ai (the one agreement
+    /// accepted) and the Apache License; About's View licenses shows the Apache text and the EULA link; LICENSE and NOTICE ship next to
     /// the exe, and the About box links the notices.
     /// </summary>
     public sealed class LicenseDisplayTests
@@ -34,25 +34,180 @@ namespace PhilterDesktop.Tests
         // --- Acceptance screen -----------------------------------------------------
 
         [Fact]
-        public void Gate_ShowsTheEulaButNotTheApacheText() => Sta(() =>
+        public void Gate_LinksTheEulaButShowsNoLicenseText() => ShownGate(f =>
         {
-            using var f = new LicenseForm();
-            _ = f.Handle;
             Assert.False(f.ShowsApacheText);
             Assert.Equal(string.Empty, Field<TextBox>(f, "_licenseBody").Text);
-            Assert.False(string.IsNullOrWhiteSpace(Field<TextBox>(f, "_eulaBody").Text));
+            Assert.False(Field<Panel>(f, "_licenseFrame").Visible);
+            Assert.Equal(LicenseForm.GateIntro, Field<Label>(f, "_eulaIntro").Text);
+            Assert.True(Field<LinkLabel>(f, "_eulaLink").Visible);
+            Assert.Null(typeof(LicenseForm).GetField("_eulaBody", Flags)); // no bundled copy to show
         });
 
-        // The hidden Apache row must not keep its half of the height; the EULA pane takes it.
+        // The intro says what clicking I Agree means, and names the agreement.
         [Fact]
-        public void Gate_GivesTheApacheRowsHeightToTheEula() => Sta(() =>
+        public void Gate_IntroNamesTheAgreementAndWhatAgreeingMeans()
+        {
+            Assert.Contains("Philterd Commercial License Agreement", LicenseForm.GateIntro);
+            Assert.Contains("I Agree", LicenseForm.GateIntro);
+            Assert.DoesNotContain("I Agree", LicenseForm.ViewIntro); // nothing to agree to from About
+        }
+
+        // The hidden Apache row gives up its height, and the gate has no pane to stretch.
+        [Fact]
+        public void Gate_CollapsesTheApacheRow() => Sta(() =>
         {
             using var f = new LicenseForm();
             var body = Field<TableLayoutPanel>(f, "_body");
             Assert.Equal(SizeType.Absolute, body.RowStyles[1].SizeType);
             Assert.Equal(0F, body.RowStyles[1].Height);
-            Assert.Equal(SizeType.Percent, body.RowStyles[3].SizeType); // the EULA row still stretches
+            Assert.Equal(FormBorderStyle.FixedDialog, f.FormBorderStyle);
         });
+
+        [Fact]
+        public void EulaUrl_IsTheLiveAgreementOnPhilterd()
+        {
+            Assert.Equal("https://philterd.ai/philterd-eula/", LicenseForm.EulaUrl);
+            Assert.True(Uri.TryCreate(LicenseForm.EulaUrl, UriKind.Absolute, out Uri? uri));
+            Assert.Equal(Uri.UriSchemeHttps, uri!.Scheme);
+        }
+
+        // The URL is visible, so the agreement can be found even if no browser opens.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void EulaLink_ShowsAndLinksTheUrl(bool viewOnly) => Sta(() =>
+        {
+            using var f = new LicenseForm(viewOnly);
+            LinkLabel link = Field<LinkLabel>(f, "_eulaLink");
+            Assert.Equal(LicenseForm.EulaLinkText, link.Text);
+            Assert.Equal(LicenseForm.EulaUrl, link.Text.Substring(link.LinkArea.Start, link.LinkArea.Length));
+            Assert.True(link.TabStop);
+        });
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ClickingTheEulaLink_OpensTheAgreementInTheBrowser(bool viewOnly) => WithBrowser(_ => true, opened => Sta(() =>
+        {
+            using var f = new LicenseForm(viewOnly);
+            LinkLabel link = Field<LinkLabel>(f, "_eulaLink");
+            ClickLink(f, "EulaLink_LinkClicked", link);
+            Assert.Equal(new[] { LicenseForm.EulaUrl }, opened);
+            Assert.True(link.LinkVisited);
+            Assert.Equal(DialogResult.None, f.DialogResult); // reading the terms doesn't agree to them
+        }));
+
+        // No browser: nothing breaks and the link isn't marked read; the URL is still on screen.
+        [Fact]
+        public void ClickingTheEulaLink_WithNoBrowser_LeavesTheGateUsable() => WithBrowser(_ => false, opened => Sta(() =>
+        {
+            using var f = new LicenseForm();
+            LinkLabel link = Field<LinkLabel>(f, "_eulaLink");
+            ClickLink(f, "EulaLink_LinkClicked", link);
+            Assert.Single(opened);
+            Assert.False(link.LinkVisited);
+            Assert.Contains(LicenseForm.EulaUrl, link.Text);
+            Assert.True(Field<Button>(f, "_agree").Enabled);
+        }));
+
+        [Fact]
+        public void ClickingTheApacheLink_OpensTheRepositoryLicense() => WithBrowser(_ => true, opened => Sta(() =>
+        {
+            using var f = new LicenseForm();
+            ClickLink(f, "ApacheLink_LinkClicked", Field<LinkLabel>(f, "_apacheLink"));
+            Assert.Equal(new[] { LicenseForm.ApacheLicenseUrl }, opened);
+        }));
+
+        // --- I Agree waits for the agreement to be opened ------------------------------------
+
+        [Fact]
+        public void Gate_AgreeStartsDisabled_AndClickingItDoesNothing() => ShownGate(f =>
+        {
+            Button agree = Field<Button>(f, "_agree");
+            Assert.False(agree.Enabled);
+            agree.PerformClick();
+            Assert.Equal(DialogResult.None, f.DialogResult);
+            Assert.True(f.Visible);
+        });
+
+        [Fact]
+        public void Gate_AltA_DoesNothing_BeforeTheLinkIsClicked() => ShownGate(f =>
+        {
+            Mnemonic(f, 'A');
+            Assert.Equal(DialogResult.None, f.DialogResult);
+        });
+
+        [Fact]
+        public void Gate_ClickingTheEulaLink_EnablesAgree() => WithBrowser(_ => true, opened => ShownGate(f =>
+        {
+            ClickLink(f, "EulaLink_LinkClicked", Field<LinkLabel>(f, "_eulaLink"));
+            Assert.True(Field<Button>(f, "_agree").Enabled);
+            Assert.Equal(DialogResult.None, f.DialogResult); // enabled, not agreed
+        }));
+
+        // Keyboard users open it with Enter on the focused link.
+        [Fact]
+        public void Gate_EnterOnTheFocusedLink_EnablesAgree() => WithBrowser(_ => true, opened => ShownGate(f =>
+        {
+            LinkLabel link = Field<LinkLabel>(f, "_eulaLink");
+            link.Focus();
+            typeof(LinkLabel).GetMethod("OnKeyDown", Flags)!.Invoke(link, new object[] { new KeyEventArgs(Keys.Enter) });
+            Assert.Equal(new[] { LicenseForm.EulaUrl }, opened);
+            Assert.True(Field<Button>(f, "_agree").Enabled);
+            Assert.Equal(DialogResult.None, f.DialogResult);
+        }));
+
+        [Fact]
+        public void Gate_ClickingTheApacheLink_DoesNotEnableAgree() => WithBrowser(_ => true, opened => ShownGate(f =>
+        {
+            ClickLink(f, "ApacheLink_LinkClicked", Field<LinkLabel>(f, "_apacheLink"));
+            Assert.False(Field<Button>(f, "_agree").Enabled);
+        }));
+
+        [Fact]
+        public void Gate_ClickingTheEulaLinkAgain_KeepsAgreeEnabled() => WithBrowser(_ => true, opened => ShownGate(f =>
+        {
+            LinkLabel link = Field<LinkLabel>(f, "_eulaLink");
+            ClickLink(f, "EulaLink_LinkClicked", link);
+            ClickLink(f, "EulaLink_LinkClicked", link);
+            Assert.Equal(2, opened.Count);
+            Assert.True(Field<Button>(f, "_agree").Enabled);
+        }));
+
+        // Disagreeing never waits for the link.
+        [Fact]
+        public void Gate_CanDisagree_WithoutOpeningTheLink() => ShownGate(f =>
+        {
+            Assert.True(Field<Button>(f, "_disagree").Enabled);
+            Field<Button>(f, "_disagree").PerformClick();
+            Assert.Equal(DialogResult.Cancel, f.DialogResult);
+        });
+
+        // Each showing of the gate needs its own click; opening it in one dialog doesn't carry over.
+        [Fact]
+        public void Gate_EachNewDialog_StartsWithAgreeDisabled() => WithBrowser(_ => true, opened => Sta(() =>
+        {
+            using (var first = new LicenseForm())
+            {
+                ClickLink(first, "EulaLink_LinkClicked", Field<LinkLabel>(first, "_eulaLink"));
+                Assert.True(Field<Button>(first, "_agree").Enabled);
+            }
+            using var second = new LicenseForm();
+            Assert.False(Field<Button>(second, "_agree").Enabled);
+        }));
+
+        // From About there's nothing to agree to: Close works straight away.
+        [Fact]
+        public void ViewOnly_CloseIsEnabled_WithoutOpeningTheLink() => Sta(() =>
+        {
+            using var f = new LicenseForm(viewOnly: true);
+            Assert.True(Field<Button>(f, "_agree").Enabled);
+        });
+
+        [Fact]
+        public void GateSubtitle_SaysToOpenTheAgreementFirst() =>
+            Assert.StartsWith("Open and read the license agreement", LicenseForm.GateSubtitle);
 
         // The header names the agreement; there's no separate heading, and no "updated" notice.
         [Fact]
@@ -70,7 +225,7 @@ namespace PhilterDesktop.Tests
             }
         });
 
-        // The header band, hairlines and borderless reading pane survive the theme (which repaints panels).
+        // The header band, hairlines, reading pane and links survive the theme (which repaints panels).
         [Fact]
         public void Chrome_IsStyledAfterTheTheme() => Sta(() =>
         {
@@ -78,10 +233,12 @@ namespace PhilterDesktop.Tests
             Assert.Equal(ModernTheme.Surface, Field<TableLayoutPanel>(f, "_header").BackColor);
             Assert.Equal(ModernTheme.Border, Field<Panel>(f, "_headerDivider").BackColor);
             Assert.Equal(ModernTheme.Border, Field<Panel>(f, "_footerDivider").BackColor);
-            Assert.Equal(ModernTheme.Border, Field<Panel>(f, "_eulaFrame").BackColor);
-            TextBox eula = Field<TextBox>(f, "_eulaBody");
-            Assert.Equal(BorderStyle.None, eula.BorderStyle);
-            Assert.Equal(ModernTheme.Surface, eula.BackColor);
+            Assert.Equal(ModernTheme.Border, Field<Panel>(f, "_licenseFrame").BackColor);
+            TextBox apache = Field<TextBox>(f, "_licenseBody");
+            Assert.Equal(BorderStyle.None, apache.BorderStyle);
+            Assert.Equal(ModernTheme.Surface, apache.BackColor);
+            Assert.Equal(ModernTheme.Accent, Field<LinkLabel>(f, "_eulaLink").LinkColor);
+            Assert.Equal(ModernTheme.Accent, Field<LinkLabel>(f, "_apacheLink").LinkColor);
             Assert.NotNull(Field<PictureBox>(f, "_headerIcon").Image);
         });
 
@@ -100,12 +257,13 @@ namespace PhilterDesktop.Tests
         });
 
         [Fact]
-        public void Gate_PressingEnter_DoesNotAgree() => ShownGate(f =>
+        public void Gate_PressingEnter_DoesNotAgree() => WithBrowser(_ => true, opened => ShownGate(f =>
         {
-            Assert.False(PressKey(f, Keys.Enter));
+            PressKey(f, Keys.Enter);
+            Application.DoEvents();
             Assert.True(f.Visible);
             Assert.Equal(DialogResult.None, f.DialogResult);
-        });
+        }));
 
         [Fact]
         public void Gate_PressingEsc_Disagrees() => ShownGate(f =>
@@ -115,27 +273,30 @@ namespace PhilterDesktop.Tests
         });
 
         [Fact]
-        public void Gate_OpensWithFocusInTheAgreement_NotOnAButton() => ShownGate(f =>
+        public void Gate_OpensWithFocusOnTheAgreementLink_NotOnAButton() => ShownGate(f =>
         {
-            Assert.Same(Field<TextBox>(f, "_eulaBody"), f.ActiveControl);
+            Assert.Same(Field<LinkLabel>(f, "_eulaLink"), f.ActiveControl);
             Assert.False(Field<Button>(f, "_agree").Focused);
         });
 
         [Fact]
-        public void Gate_ClickingAgree_Agrees() => ShownGate(f =>
+        public void Gate_ClickingAgree_AfterOpeningTheLink_Agrees() => WithBrowser(_ => true, opened => ShownGate(f =>
         {
+            ClickLink(f, "EulaLink_LinkClicked", Field<LinkLabel>(f, "_eulaLink"));
             Field<Button>(f, "_agree").PerformClick();
             Assert.Equal(DialogResult.OK, f.DialogResult);
-        });
+        }));
 
         [Fact]
-        public void Gate_AltA_StillAgrees() => ShownGate(f =>
+        public void Gate_AltA_AfterOpeningTheLink_Agrees() => WithBrowser(_ => true, opened => ShownGate(f =>
         {
-            bool handled = (bool)typeof(Control).GetMethod("ProcessMnemonic", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-                .Invoke(f, new object[] { 'A' })!;
-            Assert.True(handled);
+            ClickLink(f, "EulaLink_LinkClicked", Field<LinkLabel>(f, "_eulaLink"));
+            Assert.True(Mnemonic(f, 'A'));
             Assert.Equal(DialogResult.OK, f.DialogResult);
-        });
+        }));
+
+        private static bool Mnemonic(Form f, char c) =>
+            (bool)typeof(Control).GetMethod("ProcessMnemonic", Flags)!.Invoke(f, new object[] { c })!;
 
         [Fact]
         public void ViewOnly_EnterStillCloses() => Sta(() =>
@@ -159,35 +320,70 @@ namespace PhilterDesktop.Tests
             (bool)typeof(Form).GetMethod("ProcessDialogKey", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
                 .Invoke(f, new object[] { key })!;
 
-        // Shrunk to its minimum size, neither mode overlaps or clips (the panes give up height first).
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void AtMinimumSize_LaysOutCleanly(bool viewOnly) => Sta(() =>
+        // The gate is sized to its content: nothing overlaps or clips, and the link is fully shown.
+        [Fact]
+        public void Gate_FitsItsContent() => Sta(() =>
         {
-            using var f = new LicenseForm(viewOnly) { StartPosition = FormStartPosition.Manual, Location = new Point(40, 40) };
+            using var f = new LicenseForm { StartPosition = FormStartPosition.Manual, Location = new Point(40, 40) };
+            f.Show();
+            Application.DoEvents();
+            LayoutAudit.AssertClean(LayoutAudit.Audit(f));
+            LinkLabel link = Field<LinkLabel>(f, "_eulaLink");
+            Assert.True(link.Height >= link.PreferredHeight, "the agreement link is clipped");
+            Control footer = Field<TableLayoutPanel>(f, "_footer");
+            Assert.True(footer.Bottom <= f.ClientSize.Height, "the buttons are pushed off the dialog");
+            Assert.True(f.ClientSize.Height < f.ClientSize.Width, $"client size {f.ClientSize}"); // compact
+            f.Close();
+        });
+
+        // Swaps in a fake browser that records what it was asked to open.
+        private static void WithBrowser(Func<string, bool> result, Action<List<string>> test)
+        {
+            Func<string, bool> original = LicenseForm.OpenInBrowser;
+            var opened = new List<string>();
+            try
+            {
+                LicenseForm.OpenInBrowser = url => { opened.Add(url); return result(url); };
+                test(opened);
+            }
+            finally
+            {
+                LicenseForm.OpenInBrowser = original;
+            }
+        }
+
+        private static void ClickLink(LicenseForm f, string handler, LinkLabel link) =>
+            typeof(LicenseForm).GetMethod(handler, Flags)!
+                .Invoke(f, new object?[] { link, new LinkLabelLinkClickedEventArgs(link.Links[0]) });
+
+        // Shrunk to its minimum size, the view from About doesn't overlap or clip (the pane gives up height first).
+        [Fact]
+        public void ViewOnly_AtMinimumSize_LaysOutCleanly() => Sta(() =>
+        {
+            using var f = new LicenseForm(viewOnly: true) { StartPosition = FormStartPosition.Manual, Location = new Point(40, 40) };
             f.Show();
             f.Size = f.MinimumSize;
             Application.DoEvents();
             Assert.Equal(f.MinimumSize, f.Size);
             LayoutAudit.AssertClean(LayoutAudit.Audit(f));
-            Assert.True(Field<Panel>(f, "_eulaFrame").Height > 0, "the agreement pane collapsed");
+            Assert.True(Field<Panel>(f, "_licenseFrame").Height > 0, "the Apache pane collapsed");
+            Assert.True(Field<LinkLabel>(f, "_eulaLink").Visible);
             f.Close();
         });
 
-        // Compact: wider than tall. (Sizes are design units that scale with the theme font and DPI.)
         [Fact]
-        public void DefaultSize_IsCompact() => Sta(() =>
+        public void ViewOnly_IsResizable_WithRoomToShrink() => Sta(() =>
         {
-            using var f = new LicenseForm();
-            Assert.True(f.ClientSize.Height < f.ClientSize.Width, $"client size {f.ClientSize}");
+            using var f = new LicenseForm(viewOnly: true);
+            Assert.Equal(FormBorderStyle.Sizable, f.FormBorderStyle);
             Assert.True(f.MinimumSize.Height < f.Height, "the minimum must leave room to shrink");
         });
 
         [Fact]
         public void HeaderText_HasNoEmDashes()
         {
-            foreach (string s in new[] { LicenseForm.GateTitle, LicenseForm.GateSubtitle, LicenseForm.ViewTitle, LicenseForm.ViewSubtitle })
+            foreach (string s in new[] { LicenseForm.GateTitle, LicenseForm.GateSubtitle, LicenseForm.ViewTitle, LicenseForm.ViewSubtitle,
+                                         LicenseForm.GateIntro, LicenseForm.ViewIntro, LicenseForm.EulaLinkText })
             {
                 Assert.DoesNotContain(EmDash, s);
             }
@@ -220,13 +416,16 @@ namespace PhilterDesktop.Tests
         // --- View licenses (from About) ---------------------------------------------
 
         [Fact]
-        public void ViewOnly_ShowsBothTexts_AndKeepsTheirRows() => Sta(() =>
+        public void ViewOnly_ShowsTheApacheText_AndLinksTheEula() => Sta(() =>
         {
-            using var f = new LicenseForm(viewOnly: true);
-            _ = f.Handle;
+            using var f = new LicenseForm(viewOnly: true) { StartPosition = FormStartPosition.Manual, Location = new Point(-32000, -32000) };
+            f.Show();
+            Application.DoEvents();
             Assert.True(f.ShowsApacheText);
             Assert.Contains("Apache License", Field<TextBox>(f, "_licenseBody").Text);
             Assert.Equal(SizeType.Percent, Field<TableLayoutPanel>(f, "_body").RowStyles[1].SizeType);
+            Assert.True(Field<Label>(f, "_eulaHeading").Visible);
+            Assert.Equal(LicenseForm.ViewIntro, Field<Label>(f, "_eulaIntro").Text);
             Assert.Equal(LicenseForm.ViewTitle, Field<Label>(f, "_title").Text);
             Assert.Equal("&Close", Field<Button>(f, "_agree").Text);
         });
