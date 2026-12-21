@@ -148,8 +148,8 @@ The very first time you run Philter Desktop, it shows a **license** screen with 
 agreement on philterd.ai in your web browser, and a link to the **Apache License 2.0** that covers the
 open-source code. Open the agreement and read it; **I Agree** becomes available once you've clicked
 the link. Click **I Agree** to continue (or **I Disagree** to close the program). Each new version of
-Philter Desktop shows this screen once more, the first time you open it after updating, so you always
-know the terms the version you're using comes with.
+Philter Desktop shows this screen once more, the first time you open it after updating. It also shows
+it again, saying the agreement has changed, when Philterd publishes a new version of the agreement.
 
 Then, when you start Philter Desktop and its window opens, a short screen covers two things. If
 Philter Desktop keeps running in the system tray (for example, watching folders), it appears the first

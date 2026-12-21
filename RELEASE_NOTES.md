@@ -14,6 +14,8 @@ All notable changes to Philter Desktop are recorded here, newest first.
 - **Changed:** the license screen links to the Philterd Commercial License Agreement on philterd.ai
   instead of showing a copy, so the link always opens the current agreement in your web browser.
   **I Agree** becomes available once you've opened the link.
+- **New:** when Philterd publishes a new version of the license agreement, Philter Desktop asks you to
+  accept it again, without waiting for a new release. It learns of the new version from the update check.
   **Help → About → View licenses** links to it too.
 
 - **Improved:** document path fields show the end of a long path, so the file name stays visible.

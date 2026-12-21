@@ -73,6 +73,9 @@ experience, a real PDF, and a couple of GUI interactions.
 - [ ] On the license screen, the **https://philterd.ai/philterd-eula/** link opens the current agreement
       in the default browser. (The app ships no copy of the EULA, so changes to it on the website need no
       new release.) **I Agree** is greyed out until the link is clicked, then becomes clickable.
+- [ ] `https://philterd.ai/philterdesktop.json` has an `eulaVersion` matching the **Version** line of the
+      agreement at https://philterd.ai/philterd-eula/. Bumping it asks every user to accept again, so
+      change it only together with the agreement.
 
 ## Part 3 — Functional smoke (manual GUI + PDF)
 

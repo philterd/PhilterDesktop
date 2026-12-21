@@ -23,7 +23,8 @@ namespace PhilterDesktop
     /// The license dialog. At the gate it links the <b>Philterd Commercial License Agreement</b> (the EULA
     /// governing the official build), which opens on philterd.ai so users always read the current terms, behind
     /// an "I Agree" / "I Disagree" choice (I Agree is enabled once the link has been clicked), with a link to the <b>Apache License 2.0</b> that covers the source
-    /// code. Acceptance is recorded per app version, with the time. From the About box's View licenses link (see
+    /// code. Acceptance is asked for once per app version, and again when philterd.ai publishes a newer
+    /// agreement (see <see cref="EulaTerms"/>); the time is recorded too. From the About box's View licenses link (see
     /// <paramref name="viewOnly"/>) it shows the Apache text (offline) and the EULA link.
     /// </summary>
     public partial class LicenseForm : Form
@@ -41,6 +42,7 @@ namespace PhilterDesktop
 
         internal const string GateTitle = "License Agreement";
         internal const string GateSubtitle = "Open and read the license agreement, then click I Agree.";
+        internal const string ChangedSubtitle = "The license agreement has changed. Open and read it, then click I Agree.";
         internal const string ViewTitle = "Licenses";
         internal const string ViewSubtitle =
             "The open-source license for Philter Desktop's source code, and the license agreement for the official build.";
@@ -55,6 +57,15 @@ namespace PhilterDesktop
 
         public LicenseForm() : this(viewOnly: false)
         {
+        }
+
+        /// <summary>The gate, saying the agreement has changed when <paramref name="termsChanged"/>.</summary>
+        internal LicenseForm(bool viewOnly, bool termsChanged) : this(viewOnly)
+        {
+            if (!viewOnly && termsChanged)
+            {
+                _subtitle.Text = ChangedSubtitle;
+            }
         }
 
         /// <param name="viewOnly">
@@ -205,11 +216,13 @@ namespace PhilterDesktop
         public static bool ShouldShow() => ShouldShow(UpdateChecker.CurrentVersion());
 
         /// <summary>
-        /// Every release asks once: shown when never accepted, or when accepted at any app version other than
-        /// <paramref name="appVersion"/> (including acceptances recorded before this was tracked).
+        /// Every release asks once: shown when never accepted, when accepted at any app version other than
+        /// <paramref name="appVersion"/> (including acceptances recorded before this was tracked), or when
+        /// philterd.ai has published a newer agreement since.
         /// </summary>
         internal static bool ShouldShow(Version appVersion) =>
-            !Acknowledgements.Store.HasAccepted(Acknowledgements.LicenseKey) || AcceptedAppVersion() != ThreeParts(appVersion);
+            !Acknowledgements.Store.HasAccepted(Acknowledgements.LicenseKey) || AcceptedAppVersion() != ThreeParts(appVersion) ||
+            EulaTerms.HaveChanged();
 
         /// <summary>The app version at which the user last accepted, or null (never, or before it was recorded).</summary>
         internal static Version? AcceptedAppVersion() =>
@@ -228,7 +241,7 @@ namespace PhilterDesktop
             {
                 return true;
             }
-            using var form = new LicenseForm();
+            using var form = new LicenseForm(viewOnly: false, termsChanged: OnlyTheTermsChanged());
             if (form.ShowDialog() != DialogResult.OK)
             {
                 return false;
@@ -236,6 +249,11 @@ namespace PhilterDesktop
             RememberAccepted();
             return true;
         }
+
+        // Already accepted at this version, so the only reason to ask is a newer agreement.
+        internal static bool OnlyTheTermsChanged() =>
+            Acknowledgements.Store.HasAccepted(Acknowledgements.LicenseKey) &&
+            AcceptedAppVersion() == UpdateChecker.CurrentVersion() && EulaTerms.HaveChanged();
 
         /// <summary>
         /// Persists that the user accepted, at this app version, and when (the terms in force then are the ones
@@ -249,6 +267,7 @@ namespace PhilterDesktop
             Acknowledgements.Store.SetValue(Acknowledgements.LicenseAppVersionKey, ThreeParts(appVersion).ToString());
             Acknowledgements.Store.SetValue(Acknowledgements.LicenseTimeKey,
                 nowUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture));
+            EulaTerms.RememberAccepted();
         }
 
         // A Windows TextBox only breaks lines on CRLF; bare LFs (as in a file checked out with Unix line

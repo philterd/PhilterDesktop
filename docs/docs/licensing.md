@@ -58,7 +58,9 @@ The full definitions are in section 4.6 of the
 [Philterd Commercial License Agreement](https://philterd.ai/philterd-eula). Philter Desktop
 links to the agreement on philterd.ai rather than including a copy, so the link always opens the
 current terms. The first time you open each new version of Philter Desktop, it asks you to accept the
-agreement again. The subscription permits work use and includes:
+agreement again. It also asks again when Philterd publishes a new version of the agreement, which it
+learns from the update check (see *Network use* below); with automatic update checks turned off, it
+asks only when you open a new version of Philter Desktop. The subscription permits work use and includes:
 
 - **Support**: a direct line to the people who build Philter Desktop, for setup, policy, or workflow
   questions. Email **[support@philterd.ai](mailto:support@philterd.ai)**.
@@ -155,7 +157,8 @@ deployment or support questions, contact Philterd through **[philterd.ai](https:
 **Network use.** Philter Desktop makes two kinds of network request, both over HTTPS. The first is an
 update check: when its window first opens, about once a day while it runs in the background, and from
 **Help → Check for Updates…**. The check is an HTTPS download of
-`https://philterd.ai/philterdesktop.json`, a small file listing the latest version. The request's
+`https://philterd.ai/philterdesktop.json`, a small file listing the latest version of Philter Desktop
+and of the license agreement. The request's
 User-Agent header is `PhilterDesktop/<version>` (for example, `PhilterDesktop/1.4.0`), which
 philterd.ai's web server logs, along with the computer's IP address, so Philterd can count the versions
 in use. These logs are deleted after about 90 days. No documents, identifiers, or other usage data are
@@ -180,7 +183,8 @@ file), and the `DisableAutoUpdateCheck` policy doesn't turn it off. A computer t
 can still be licensed with a license file; the monthly check then simply never happens.
 
 **License acceptance.** Each Windows user accepts the license agreement the first time they open
-Philter Desktop, and again once for each new version. The setup program does not
+Philter Desktop, again once for each new version, and again when Philterd publishes a new version of
+the agreement. The setup program does not
 ask for acceptance, so silent and managed installs need no extra steps.
 
 ## Important reminder about redacted documents

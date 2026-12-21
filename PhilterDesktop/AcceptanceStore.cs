@@ -88,6 +88,12 @@ namespace PhilterDesktop
         /// <summary>When the user last agreed (UTC, round-trip format); a record only.</summary>
         internal const string LicenseTimeKey = "EulaAcceptedUtc";
 
+        /// <summary>The EULA version in force when the user last agreed (see <see cref="EulaTerms"/>).</summary>
+        internal const string LicenseVersionKey = "EulaAcceptedVersion";
+
+        /// <summary>The newest EULA version philterd.ai has announced in the update manifest.</summary>
+        internal const string LicensePublishedKey = "EulaPublishedVersion";
+
         /// <summary>The app version at which the user last agreed; any other version asks again.</summary>
         internal const string LicenseAppVersionKey = "EulaAcceptedAppVersion";
 

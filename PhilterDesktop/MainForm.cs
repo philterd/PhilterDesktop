@@ -1189,7 +1189,8 @@ namespace PhilterDesktop
                             Logger.LogInfo($"Update check skipped: couldn't reach philterd.ai ({ex.GetType().Name}: {ex.Message})");
                         }
                     },
-                    onReached: () => _lastUpdateCheckUtc = DateTime.UtcNow);
+                    onReached: () => _lastUpdateCheckUtc = DateTime.UtcNow,
+                    onManifest: m => RecordPublishedTerms(m, askWhenFree: true));
                 if (manifest is not null && !IsDisposed)
                 {
                     _pendingUpdate = manifest;
@@ -1268,6 +1269,44 @@ namespace PhilterDesktop
             {
                 BeginInvoke(ShowPendingUpdate);
             }
+            if (_termsChangePending)
+            {
+                BeginInvoke(AskAboutChangedTerms);
+            }
+        }
+
+        // Set when an update check finds a newer license agreement than the one accepted.
+        private bool _termsChangePending;
+
+        // Records the agreement version the manifest announces. A newer one is asked about once the window is
+        // free (from the tray, opening the window asks; a later launch asks too).
+        private void RecordPublishedTerms(UpdateChecker.UpdateManifest manifest, bool askWhenFree)
+        {
+            if (!EulaTerms.RecordPublished(manifest.EulaVersion) || !IsInteractiveGui || IsDisposed)
+            {
+                return;
+            }
+            _termsChangePending = true;
+            if (askWhenFree && IsHandleCreated)
+            {
+                BeginInvoke(AskAboutChangedTerms);
+            }
+        }
+
+        // Shows the license screen over the open window when nothing else is in front. Disagreeing exits.
+        private void AskAboutChangedTerms()
+        {
+            if (!_termsChangePending || IsDisposed || !Visible || WindowState == FormWindowState.Minimized)
+            {
+                return;
+            }
+            Form? active = ActiveForm;
+            if (active is not null && active != this)
+            {
+                return;
+            }
+            _termsChangePending = false;
+            EnsureLicenseAccepted();
         }
 
         // Shows the "update available" dialog and records the version so it isn't announced again.
@@ -2122,6 +2161,7 @@ namespace PhilterDesktop
             {
                 MessageBox.Show(this, checkFailedMessage, "Check for Updates",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                AskAboutChangedTermsAfterCheck(manifest);
                 return;
             }
 
@@ -2145,6 +2185,17 @@ namespace PhilterDesktop
                 MessageBox.Show(this,
                     $"The latest published version is {manifest.Version}.\nYour installed version is {current.ToString(3)}.",
                     "Check for Updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            AskAboutChangedTermsAfterCheck(manifest);
+        }
+
+        // After the check's own messages, so the license screen doesn't open over them.
+        private void AskAboutChangedTermsAfterCheck(UpdateChecker.UpdateManifest? manifest)
+        {
+            if (manifest is not null)
+            {
+                RecordPublishedTerms(manifest, askWhenFree: false);
+                AskAboutChangedTerms();
             }
         }
 

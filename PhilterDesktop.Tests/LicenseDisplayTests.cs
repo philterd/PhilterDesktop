@@ -321,10 +321,12 @@ namespace PhilterDesktop.Tests
                 .Invoke(f, new object[] { key })!;
 
         // The gate is sized to its content: nothing overlaps or clips, and the link is fully shown.
-        [Fact]
-        public void Gate_FitsItsContent() => Sta(() =>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)] // the longer "has changed" subtitle
+        public void Gate_FitsItsContent(bool termsChanged) => Sta(() =>
         {
-            using var f = new LicenseForm { StartPosition = FormStartPosition.Manual, Location = new Point(40, 40) };
+            using var f = new LicenseForm(viewOnly: false, termsChanged) { StartPosition = FormStartPosition.Manual, Location = new Point(40, 40) };
             f.Show();
             Application.DoEvents();
             LayoutAudit.AssertClean(LayoutAudit.Audit(f));
