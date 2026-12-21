@@ -228,9 +228,65 @@ namespace PhilterDesktop.Tests
         [Fact]
         public void InstallerBuild_DoesNotDownloadTheEula()
         {
-            string script = File.ReadAllText(Path.Combine(Path.GetDirectoryName(InnoScriptPath())!, "build-setup.ps1"));
-            Assert.DoesNotContain("philterd-eula", script, StringComparison.OrdinalIgnoreCase);
+            string script = BuildScript();
+            Assert.DoesNotMatch(@"(?im)^(?!\s*#).*(Invoke-WebRequest|DownloadFile|curl|Start-BitsTransfer).*eula", script);
+            Assert.DoesNotContain("philterd.ai/philterd-eula", script, StringComparison.OrdinalIgnoreCase);
         }
+
+        // Publish keeps old output and the installer packages the whole publish dir, so the build
+        // removes a copy left by an earlier build and refuses to package one.
+        [Fact]
+        public void InstallerBuild_RemovesAndRejectsALeftoverEulaCopy()
+        {
+            string script = BuildScript();
+            int remove = script.IndexOf("Remove-Item -LiteralPath $staleEula", StringComparison.Ordinal);
+            int publish = script.IndexOf("dotnet publish $proj", StringComparison.Ordinal);
+            int reject = publish < 0 ? -1 : script.IndexOf("if (Test-Path -LiteralPath $staleEula) {", publish, StringComparison.Ordinal);
+            int compile = publish < 0 ? -1 : script.IndexOf("ISCC", publish, StringComparison.OrdinalIgnoreCase);
+            Assert.True(remove >= 0 && publish > remove, "the leftover copy is removed before publishing");
+            Assert.True(reject > publish, "the publish output is checked after publishing");
+            Assert.True(compile < 0 || compile > reject, "the check runs before the installer is compiled");
+            Assert.Contains("throw \"philterd-eula.txt is in the publish output", script);
+            Assert.Contains("Join-Path $publishDir 'philterd-eula.txt'", script);
+        }
+
+        // Nothing in the project copies an EULA into the build output.
+        [Fact]
+        public void Project_DoesNotBundleAnEula()
+        {
+            string root = Path.GetDirectoryName(Path.GetDirectoryName(InnoScriptPath()))!;
+            foreach (string csproj in Directory.GetFiles(root, "*.csproj", SearchOption.AllDirectories))
+            {
+                if (csproj.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") ||
+                    csproj.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+                {
+                    continue;
+                }
+                Assert.DoesNotContain("eula", File.ReadAllText(csproj), StringComparison.OrdinalIgnoreCase);
+            }
+            Assert.Empty(Directory.GetFiles(Path.Combine(root, "PhilterDesktop"), "*eula*.txt", SearchOption.TopDirectoryOnly));
+            Assert.False(File.Exists(Path.Combine(root, "philterd-eula.txt")));
+        }
+
+        // The app never falls back to a local EULA file: the license screen only links the live one.
+        [Fact]
+        public void App_HasNoFallbackEulaFile()
+        {
+            string root = Path.GetDirectoryName(Path.GetDirectoryName(InnoScriptPath()))!;
+            string app = Path.Combine(root, "PhilterDesktop");
+            foreach (string cs in Directory.GetFiles(app, "*.cs", SearchOption.AllDirectories))
+            {
+                if (cs.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") ||
+                    cs.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+                {
+                    continue;
+                }
+                Assert.DoesNotMatch(@"(?i)eula[^""]*\.(txt|rtf|md|html?)""", File.ReadAllText(cs));
+            }
+        }
+
+        private static string BuildScript() =>
+            File.ReadAllText(Path.Combine(Path.GetDirectoryName(InnoScriptPath())!, "build-setup.ps1"));
 
         private static string InnoScript() => File.ReadAllText(InnoScriptPath());
 

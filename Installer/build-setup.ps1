@@ -392,6 +392,11 @@ foreach ($rid in $Runtime) {
     $archLabel  = if ($rid -eq 'win-arm64') { 'arm64' } else { 'x64' }
     $publishDir = Join-Path $repo "PhilterDesktop\bin\Release\$tfm\$rid\publish"
 
+    # The app links the live EULA, so no copy may ship. Publish doesn't clear old output, and the
+    # installer packages the whole publish dir, so remove a copy left by an earlier build.
+    $staleEula = Join-Path $publishDir 'philterd-eula.txt'
+    if (Test-Path -LiteralPath $staleEula) { Remove-Item -LiteralPath $staleEula -Force }
+
     Write-Host "Publishing PhilterDesktop ($rid, self-contained=$selfContained)..."
     $publishArgs = @('-c', 'Release', '-r', $rid, '--self-contained', $selfContained)
     # Only force a version when overriding; otherwise the project's <Version> is used.
@@ -423,6 +428,9 @@ foreach ($rid in $Runtime) {
         if (-not (Test-Path (Join-Path $publishDir $required))) {
             throw "$required is missing from the publish output ($publishDir). It is copied from the repo root by PhilterDesktop.csproj."
         }
+    }
+    if (Test-Path -LiteralPath $staleEula) {
+        throw "philterd-eula.txt is in the publish output ($publishDir). The app links the live EULA; no copy may ship."
     }
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'scripts\generate-third-party-licenses.ps1') -Check
     if ($LASTEXITCODE -ne 0) { throw "THIRD-PARTY-LICENSES.txt doesn't match the dependencies. Regenerate it and rebuild." }
