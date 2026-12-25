@@ -344,10 +344,10 @@ produces `report_redacted-draft.docx`, later versions add a number, like
 `report_redacted-draft_2.docx`). Because the file is built from the original, **the original document
 must still be in its original location.** The finished document opens automatically when ready.
 
-For **Word documents**, Philter Desktop first checks that every redaction still lines up with the
-original's text. If the document has changed since it was redacted, it lists the redactions that no
-longer match and writes no new copy. Redact the document again from the main window to detect its
-current text, or edit or remove those redactions.
+For **Word documents**, **plain text (`.txt`)**, and **CSV** files, Philter Desktop first checks that
+every redaction still lines up with the original's text. If the document has changed since it was
+redacted, it lists the redactions that no longer match and writes no new copy. Redact the document
+again from the main window to detect its current text, or edit or remove those redactions.
 
 Re-redacting produces a **new** output that hasn't been checked yet, so the document's earlier
 leftover check result is cleared (its **Leftovers** status returns to **Not checked**). Run **Check for
