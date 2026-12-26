@@ -71,7 +71,8 @@ Template…**. Philter Desktop offers a small set of starting points:
   HIPAA Safe Harbor standard (names, dates, locations, ages, and more). Deliberately thorough, so
   expect to review some over-redaction.
 - **Legal court filing (template)**: the personal data commonly redacted in court filings (names,
-  Social Security numbers, dates, and financial account numbers).
+  taxpayer identification numbers — Social Security numbers, EINs, and ITINs — dates, and financial
+  account numbers).
 - **Financial records (template)**: financial and account data (names, Social Security numbers,
   credit cards, bank routing numbers, IBAN codes, and crypto addresses).
 
