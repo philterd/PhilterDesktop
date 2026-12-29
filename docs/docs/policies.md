@@ -302,3 +302,41 @@ Some example identifiers and the regular expressions that match them:
 Adjust these to match your organization's exact format. After redacting, use
 [the leftover check](redacting-documents.md#checking-the-result-for-anything-missed-leftover-check) to confirm
 the pattern caught what you expected.
+
+### Checking matches with a validator
+
+A pattern for a plain run of digits also matches unrelated numbers of the same length. If your identifier has
+a check digit, choose its check under **Validator**, and only matches that pass it are redacted. For example,
+an Ontario health card number is 10 digits that pass the Luhn check. With the pattern
+`\b\d{4}-?\d{3}-?\d{3}\b`:
+
+| Text | No validator | Luhn |
+|------|--------------|------|
+| `1234-567-897` (valid) | Redacted | Redacted |
+| `1234-567-890` (mistyped) | Redacted | **Not redacted** |
+| `5551234567` (phone number) | Redacted | Not redacted |
+
+**A mistyped identifier fails the check and stays readable**, so use a validator only when redacting too much
+is the bigger problem. The default is **None**. Don't choose one for an identifier without that check digit,
+such as a case number: most of them would be left in.
+
+**A correct value also stays readable if it's written in a form the validator doesn't accept:**
+
+| Validator | Accepts | Separators |
+|-----------|---------|------------|
+| Luhn, Verhoeff, Damm | Digits | Any |
+| Brazilian CPF, CNPJ | 11 digits, 14 digits | Any |
+| US bank routing number | 9 digits | Any |
+| German tax ID | 11 digits | Any |
+| Spanish DNI or NIE, CIF | 9 characters | Spaces and hyphens |
+| IBAN | The whole IBAN | Spaces |
+| French NIR / INSEE | 15 characters, including the 2-digit key | Spaces |
+| German ID card | 10 characters: the 9 of the number and its check digit | None |
+| SWIFT / BIC code | 8 or 11 characters | None |
+
+**The pattern must match only the value, not a label before it**, because the whole match is checked. For
+example, `DNI \d{8}[A-Z]` with the Spanish DNI validator redacts nothing. To look for the label without
+including it, write `(?<=DNI )\d{8}[A-Z]`.
+
+A validator with other settings, from an imported policy or **Edit JSON**, is kept unless you choose another. If you
+change the pattern of an identifier that has a validator, you're asked whether to keep it.

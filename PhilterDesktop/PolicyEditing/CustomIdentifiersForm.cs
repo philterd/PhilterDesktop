@@ -144,7 +144,7 @@ namespace PhilterDesktop.PolicyEditing
             }
         }
 
-        // Copies every property, so settings this form doesn't show (a validator, ignore lists) are kept,
+        // Copies every property, so settings this form doesn't show (ignore lists, priority) are kept,
         // including any a later Phileas adds. Lists are shared, which is safe because the form never
         // changes what's in them.
         private static Identifier Clone(Identifier source)
@@ -165,6 +165,8 @@ namespace PhilterDesktop.PolicyEditing
         private readonly TextBox _classification = new();
         private readonly TextBox _pattern = new();
         private readonly CheckBox _caseSensitive = new() { Text = "Case sensitive", AutoSize = true };
+        private readonly ComboBox _validator = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+        private readonly Label _validatorHint = new();
         private readonly Button _ok = new() { Text = "OK", DialogResult = DialogResult.OK };
         private readonly Button _cancel = new() { Text = "Cancel", DialogResult = DialogResult.Cancel };
 
@@ -185,7 +187,7 @@ namespace PhilterDesktop.PolicyEditing
             MinimizeBox = false;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(420, 175);
+            ClientSize = new Size(420, 332);
             AcceptButton = _ok;
             CancelButton = _cancel;
 
@@ -194,14 +196,28 @@ namespace PhilterDesktop.PolicyEditing
             var patternLabel = new Label { Text = "Pattern (regex):", AutoSize = true, Location = new Point(12, 50) };
             _pattern.SetBounds(120, 47, 285, 23);
             _caseSensitive.Location = new Point(120, 80);
-            _ok.SetBounds(222, 126, 90, 34);
-            _cancel.SetBounds(318, 126, 90, 34);
+            var validatorLabel = new Label { Text = "Validator:", AutoSize = true, Location = new Point(12, 115) };
+            _validator.SetBounds(120, 112, 285, 23);
+            _validatorHint.SetBounds(120, 142, 285, 126);
+            _ok.SetBounds(222, 283, 90, 34);
+            _cancel.SetBounds(318, 283, 90, 34);
 
-            Controls.AddRange(new Control[] { classLabel, _classification, patternLabel, _pattern, _caseSensitive, _ok, _cancel });
+            Controls.AddRange(new Control[] { classLabel, _classification, patternLabel, _pattern, _caseSensitive,
+                validatorLabel, _validator, _validatorHint, _ok, _cancel });
 
             _classification.Text = identifier.Classification ?? string.Empty;
             _pattern.Text = identifier.Pattern ?? string.Empty;
             _caseSensitive.Checked = identifier.CaseSensitive;
+
+            _validator.Items.AddRange(ValidatorChoices.All.ToArray<object>());
+            ValidatorChoice? original = ValidatorChoices.Find(identifier.Validator);
+            if (original is null)
+            {
+                original = new ValidatorChoice($"{identifier.Validator!.Name}, as set in the policy's JSON", identifier.Validator);
+                _validator.Items.Add(original);
+            }
+            _validator.SelectedIndexChanged += (_, _) => _validatorHint.Text = ValidatorHint((ValidatorChoice)_validator.SelectedItem!);
+            _validator.SelectedItem = original;
 
             _ok.Click += (_, _) =>
             {
@@ -213,7 +229,9 @@ namespace PhilterDesktop.PolicyEditing
                     DialogResult = DialogResult.None; // keep the dialog open so the pattern can be fixed
                     return;
                 }
-                IReadOnlyList<string> settings = PatternSettings(_identifier);
+                // One just chosen here is for the new pattern, so there's nothing to ask about it.
+                bool validatorChanged = !ReferenceEquals(_validator.SelectedItem, original);
+                IReadOnlyList<string> settings = PatternSettings(_identifier, includeValidator: !validatorChanged);
                 if (settings.Count > 0 && _pattern.Text != (_identifier.Pattern ?? string.Empty))
                 {
                     bool? keep = AskAboutPatternSettings(settings);
@@ -230,18 +248,28 @@ namespace PhilterDesktop.PolicyEditing
                 _identifier.Classification = _classification.Text;
                 _identifier.Pattern = _pattern.Text;
                 _identifier.CaseSensitive = _caseSensitive.Checked;
+                if (validatorChanged)
+                {
+                    _identifier.Validator = ((ValidatorChoice)_validator.SelectedItem!).Validator;
+                }
             };
 
             ModernTheme.Apply(this);
             ModernTheme.MakePrimary(_ok);
         }
 
-        // The settings this window doesn't show that decide which matches of the pattern are redacted. Made for
-        // one pattern, they can leave most matches of another readable.
-        private static List<string> PatternSettings(Identifier identifier)
+        private static string ValidatorHint(ValidatorChoice choice) => choice.Validator is null
+            ? "Matches aren't checked."
+            : (choice.Accepts is null ? string.Empty : choice.Accepts + Environment.NewLine + Environment.NewLine) +
+              "Matches that fail stay readable, including mistyped values. The pattern must match only the value, " +
+              "not a label before it.";
+
+        // The settings that decide which matches of the pattern are redacted. Made for one pattern, they can
+        // leave most matches of another readable.
+        private static List<string> PatternSettings(Identifier identifier, bool includeValidator)
         {
             var settings = new List<string>();
-            if (identifier.Validator is { } validator)
+            if (includeValidator && identifier.Validator is { } validator)
             {
                 settings.Add($"Validator \"{validator.Name}\": values that fail its check aren't redacted");
             }
@@ -278,7 +306,7 @@ namespace PhilterDesktop.PolicyEditing
             {
                 Caption = "Custom Identifier",
                 Heading = "Keep the settings made for the old pattern?",
-                Text = "This identifier has settings that this window doesn't show:" + Environment.NewLine + Environment.NewLine +
+                Text = "You changed the pattern, and this identifier has these settings:" + Environment.NewLine + Environment.NewLine +
                        "  • " + string.Join(Environment.NewLine + "  • ", settings) + Environment.NewLine + Environment.NewLine +
                        "If they don't suit the new pattern, values that match it could be left unredacted.",
                 Icon = TaskDialogIcon.Warning,

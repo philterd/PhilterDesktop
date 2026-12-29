@@ -82,7 +82,10 @@ All notable changes to Philter Desktop are recorded here, newest first.
 - **Changed:** the Policy Editor names strategy options it doesn't recognize, such as `maskChar` for
   `maskCharacter`, when you open or import a policy, and **Edit JSON** doesn't save them. They never had an
   effect, which can leave more text visible than intended. Policies that have them keep working as before.
-- **Fixed:** clicking **OK** in the **Custom Identifiers** window no longer removes settings it doesn't
+- **New:** a custom identifier can have a **validator**, such as the Luhn check, so numbers that only look
+  like it aren't redacted. A value that is mistyped, or written in a form the check doesn't accept, isn't
+  redacted either. The default is none.
+- **Fixed:** clicking **OK** in the **Custom Identifiers** window no longer removes settings it didn't
   show, such as validators, ignore lists, and priority. They come from an imported policy or edited JSON. If
   you've used that window with such a policy, import it again. If you change the pattern of an identifier
   that has them, it asks whether to keep them.
