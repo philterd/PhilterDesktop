@@ -79,6 +79,10 @@ All notable changes to Philter Desktop are recorded here, newest first.
 - **Fixed:** Modify Redaction applies the listed redactions in Word shapes and charts and in Excel
   comments, headers, footers, and charts even when the policy no longer looks for them. Before, they were
   left readable in the new copy.
+- **Fixed:** clicking **OK** in the **Custom Identifiers** window no longer removes settings it doesn't
+  show, such as validators, ignore lists, and priority. They come from an imported policy or edited JSON. If
+  you've used that window with such a policy, import it again. If you change the pattern of an identifier
+  that has them, it asks whether to keep them.
 - **Fixed:** a strategy condition on the matched text or context needs a value. An empty *equals* value
   never matched, so the strategy left every value unredacted.
 - **Fixed:** the **Legal court filing** template now turns on the EIN and ITIN detectors, so a new

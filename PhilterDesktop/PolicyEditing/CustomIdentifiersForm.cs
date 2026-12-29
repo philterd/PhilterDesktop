@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using System.Reflection;
 using Phileas.Policy.Filters;
 
 namespace PhilterDesktop.PolicyEditing
@@ -143,15 +144,18 @@ namespace PhilterDesktop.PolicyEditing
             }
         }
 
-        private static Identifier Clone(Identifier source) => new()
+        // Copies every property, so settings this form doesn't show (a validator, ignore lists) are kept,
+        // including any a later Phileas adds. Lists are shared, which is safe because the form never
+        // changes what's in them.
+        private static Identifier Clone(Identifier source)
         {
-            Classification = source.Classification,
-            Pattern = source.Pattern,
-            CaseSensitive = source.CaseSensitive,
-            GroupNumber = source.GroupNumber,
-            Enabled = source.Enabled,
-            Strategies = source.Strategies
-        };
+            var copy = new Identifier();
+            foreach (PropertyInfo property in typeof(Identifier).GetProperties().Where(p => p.CanRead && p.CanWrite))
+            {
+                property.SetValue(copy, property.GetValue(source));
+            }
+            return copy;
+        }
     }
 
     /// <summary>Edits a single custom <see cref="Identifier"/>.</summary>
@@ -164,8 +168,15 @@ namespace PhilterDesktop.PolicyEditing
         private readonly Button _ok = new() { Text = "OK", DialogResult = DialogResult.OK };
         private readonly Button _cancel = new() { Text = "Cancel", DialogResult = DialogResult.Cancel };
 
+        /// <summary>
+        /// Asks what to do with settings made for the old pattern, given their descriptions: true keeps them,
+        /// false removes them, null goes back to editing. Tests replace it to answer without a dialog.
+        /// </summary>
+        internal Func<IReadOnlyList<string>, bool?> AskAboutPatternSettings;
+
         public CustomIdentifierForm(Identifier identifier)
         {
+            AskAboutPatternSettings = AskWithDialog;
             _identifier = identifier;
 
             Text = "Custom Identifier";
@@ -202,6 +213,20 @@ namespace PhilterDesktop.PolicyEditing
                     DialogResult = DialogResult.None; // keep the dialog open so the pattern can be fixed
                     return;
                 }
+                IReadOnlyList<string> settings = PatternSettings(_identifier);
+                if (settings.Count > 0 && _pattern.Text != (_identifier.Pattern ?? string.Empty))
+                {
+                    bool? keep = AskAboutPatternSettings(settings);
+                    if (keep is null)
+                    {
+                        DialogResult = DialogResult.None;
+                        return;
+                    }
+                    if (keep == false)
+                    {
+                        RemovePatternSettings(_identifier);
+                    }
+                }
                 _identifier.Classification = _classification.Text;
                 _identifier.Pattern = _pattern.Text;
                 _identifier.CaseSensitive = _caseSensitive.Checked;
@@ -209,6 +234,59 @@ namespace PhilterDesktop.PolicyEditing
 
             ModernTheme.Apply(this);
             ModernTheme.MakePrimary(_ok);
+        }
+
+        // The settings this window doesn't show that decide which matches of the pattern are redacted. Made for
+        // one pattern, they can leave most matches of another readable.
+        private static List<string> PatternSettings(Identifier identifier)
+        {
+            var settings = new List<string>();
+            if (identifier.Validator is { } validator)
+            {
+                settings.Add($"Validator \"{validator.Name}\": values that fail its check aren't redacted");
+            }
+            if (identifier.GroupNumber != 0)
+            {
+                settings.Add($"Capture group {identifier.GroupNumber}: only that part of the match is redacted");
+            }
+            if (identifier.CueWords is not null)
+            {
+                settings.Add("Cue words: values without one before them aren't redacted");
+            }
+            if (identifier.Ignored is { Count: > 0 } || identifier.IgnoredFiles is { Count: > 0 } || identifier.IgnoredPatterns is { Count: > 0 })
+            {
+                settings.Add("Ignore lists: values they contain aren't redacted");
+            }
+            return settings;
+        }
+
+        private static void RemovePatternSettings(Identifier identifier)
+        {
+            identifier.Validator = null;
+            identifier.GroupNumber = 0;
+            identifier.CueWords = null;
+            identifier.Ignored = null; // replaced, not cleared: the lists are shared with the policy until the list is accepted
+            identifier.IgnoredFiles = null;
+            identifier.IgnoredPatterns = null;
+        }
+
+        private bool? AskWithDialog(IReadOnlyList<string> settings)
+        {
+            var keep = new TaskDialogButton("&Keep them");
+            var remove = new TaskDialogButton("&Remove them");
+            TaskDialogButton answer = TaskDialog.ShowDialog(this, new TaskDialogPage
+            {
+                Caption = "Custom Identifier",
+                Heading = "Keep the settings made for the old pattern?",
+                Text = "This identifier has settings that this window doesn't show:" + Environment.NewLine + Environment.NewLine +
+                       "  • " + string.Join(Environment.NewLine + "  • ", settings) + Environment.NewLine + Environment.NewLine +
+                       "If they don't suit the new pattern, values that match it could be left unredacted.",
+                Icon = TaskDialogIcon.Warning,
+                AllowCancel = true,
+                Buttons = { keep, remove, TaskDialogButton.Cancel },
+                DefaultButton = TaskDialogButton.Cancel
+            });
+            return answer == keep ? true : answer == remove ? false : null;
         }
     }
 }
