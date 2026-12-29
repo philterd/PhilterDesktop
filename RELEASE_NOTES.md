@@ -55,6 +55,11 @@ All notable changes to Philter Desktop are recorded here, newest first.
   policy turns on. For a Word document with shapes or charts, or an Excel workbook with comments, headers,
   footers, or charts, it tried to send that text to port 8080 on the same computer. Usually it then
   stopped with an error. If another program answered there, that program received the text.
+- **Fixed:** an imported policy, or one edited as JSON, could make Philter Desktop send text from your
+  documents to a server the policy named. A replacement **generator** (Ollama) received the values found
+  by the strategies that used it. Philter Desktop now ignores generators, and those strategies use their
+  fallback strategy instead. A remote PhEye address is always ignored too. The Policy Editor lists the
+  ignored settings when it opens such a policy.
 - **Fixed:** Modify Redaction asks for another policy when the one a Word, Excel, or PDF document was
   redacted with has been deleted. Before, it wrote a new copy without a policy, which could leave text
   unredacted in Word shapes and charts and in Excel comments, headers, footers, and charts, and drop a

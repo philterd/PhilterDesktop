@@ -194,6 +194,14 @@ command line all honor them.
 Put case- or matter-specific terms in a **policy**; put terms that should always apply, like your own
 firm's name (ignore) or a standing confidential codename (always redact), in the global **Lists**.
 
+### Policies that name a server
+
+A policy written for another Philter product can name a server to send text to: a remote PhEye service,
+or a **generator** (Ollama) that makes up replacement values. Philter Desktop ignores both, so your
+documents stay on your computer. It uses the on-device names model instead of a PhEye server, and a
+strategy with a generator uses its fallback strategy. The Policy Editor lists the ignored settings when
+you open or import such a policy. Check that it still redacts what you need.
+
 ## Detecting names with on-device AI
 
 Names, and other entities that depend on context, are handled on the **PhEye** tab. PhEye models are

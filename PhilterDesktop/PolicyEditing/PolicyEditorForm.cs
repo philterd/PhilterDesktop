@@ -167,6 +167,7 @@ namespace PhilterDesktop.PolicyEditing
         {
             ShowPhEyeDialog = dlg => dlg.ShowDialog(this);
             ShowJsonDialog = dlg => dlg.ShowDialog(this);
+            ShowIgnoredSettings = text => MessageBox.Show(this, text, "Policy Editor", MessageBoxButtons.OK, MessageBoxIcon.Information);
             ShowConditionMessage = text => MessageBox.Show(this, text, "Policy Conditions", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             _repo = repo;
             _watchedFolders = watchedFolders;
@@ -892,7 +893,15 @@ namespace PhilterDesktop.PolicyEditing
                 ShowConditionMessage(ConditionMessage(
                     "This policy can't redact anything until these strategy conditions are corrected:", refused));
             }
+            IReadOnlyList<string> ignored = OnDevicePolicy.Ignored(_policy);
+            if (ignored.Count > 0)
+            {
+                ShowIgnoredSettings(OnDevicePolicy.Message(ignored));
+            }
         }
+
+        /// <summary>Says which server settings are ignored when redacting; tests replace it to read it.</summary>
+        internal Action<string> ShowIgnoredSettings;
 
         /// <summary>Shows a message about refused strategy conditions; tests replace it to read it.</summary>
         internal Action<string> ShowConditionMessage;

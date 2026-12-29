@@ -137,6 +137,7 @@ namespace PhilterDesktop
         /// <returns>True if the bundled on-device name detection will run for this policy.</returns>
         public static bool Prepare(PhileasPolicy policy)
         {
+            OnDevicePolicy.Enforce(policy);
             List<PhEye>? phEyes = policy.Identifiers?.PhEyes;
             if (phEyes is null || phEyes.Count == 0)
             {

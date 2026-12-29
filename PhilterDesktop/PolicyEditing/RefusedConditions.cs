@@ -46,13 +46,13 @@ namespace PhilterDesktop.PolicyEditing
 
         /// <summary>
         /// Loads a policy for editing, keeping any refused conditions as they were. A policy refused for
-        /// another reason throws, as <see cref="PolicyLoader.Load"/> does.
+        /// another reason throws, as <see cref="PolicyLoader.LoadForEditing"/> does.
         /// </summary>
         internal static PhileasPolicy Load(string json)
         {
             try
             {
-                return PolicyLoader.Load(json);
+                return PolicyLoader.LoadForEditing(json);
             }
             catch (PolicyValidationException)
             {
@@ -64,7 +64,7 @@ namespace PhilterDesktop.PolicyEditing
                     throw;
                 }
 
-                PhileasPolicy policy = PolicyLoader.Load(root!.ToJsonString());
+                PhileasPolicy policy = PolicyLoader.LoadForEditing(root!.ToJsonString());
                 int restored = 0;
                 foreach ((_, AbstractFilterStrategy strategy) in Strategies(policy))
                 {

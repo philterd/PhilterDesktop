@@ -27,8 +27,17 @@ namespace PhilterDesktop
     /// </summary>
     internal static class PolicyLoader
     {
-        /// <summary>Loads a policy, ignoring filters the engine has removed.</summary>
-        internal static PhileasPolicy Load(string json) =>
+        /// <summary>
+        /// Loads a policy to redact with, ignoring filters the engine has removed and any server it names
+        /// (see <see cref="OnDevicePolicy"/>).
+        /// </summary>
+        internal static PhileasPolicy Load(string json) => OnDevicePolicy.Enforce(LoadForEditing(json));
+
+        /// <summary>
+        /// Loads a policy to edit and save, keeping settings that are ignored when redacting. Never redact
+        /// with it.
+        /// </summary>
+        internal static PhileasPolicy LoadForEditing(string json) =>
             PolicySerializer.DeserializeFromJson(RemoveRetiredFilters(json));
 
         /// <summary>
