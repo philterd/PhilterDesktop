@@ -345,7 +345,8 @@ namespace PhilterDesktop
                 Policy = latest.Policy,
                 ReplacementPolicy = latest.ReplacementPolicy,
                 Context = latest.Context,
-                Highlight = latest.Highlight
+                Highlight = latest.Highlight,
+                Worksheet = _versions.WorksheetFor(latest)
             };
             _versions.Insert(created);
 
@@ -631,6 +632,7 @@ namespace PhilterDesktop
             string NextOutput() => RedactionService.GetUniqueOutputPath(
                 RedactionService.GetOutputPath(version.SourcePath, _outputToOriginalLocation, _customOutputFolder, _redactedSuffix));
             string output = NextOutput();
+            string worksheet = _versions.WorksheetFor(version);
 
             // Lock the form while the re-redaction runs so the user can't edit spans, switch versions,
             // or close mid-write (which would race the async output).
@@ -648,7 +650,7 @@ namespace PhilterDesktop
                     redactCachedFormulaValues: _redactCachedFormulaValues,
                     redactPivotCaches: _redactPivotCaches,
                     removeUninspectableEmbeddedObjects: _removeUninspectableEmbeddedObjects,
-                    worksheet: version.Worksheet,
+                    worksheet: worksheet,
                     redactRecurringImages: _redactRecurringImages,
                     pdfOutputQuality: _pdfOutputQuality);
             try
@@ -928,12 +930,13 @@ namespace PhilterDesktop
             string ctx = string.IsNullOrWhiteSpace(version.Context) ? "context" : version.Context;
             FilterService filterService = SharedFilterService.Instance;
             string source = version.SourcePath;
+            string worksheet = _versions.WorksheetFor(version);
 
             // Verify() mutates the policy it's given (PhEyeModel.Prepare), so each pass gets its own copy.
             var redacted = RedactionVerifier.Verify(source, normalPolicy, ctx, filterService,
-                sourcePath: source, worksheet: version.Worksheet).Residuals;
+                sourcePath: source, worksheet: worksheet).Residuals;
             var everything = RedactionVerifier.Verify(source, loweredPolicy, ctx, filterService,
-                sourcePath: source, worksheet: version.Worksheet).Residuals;
+                sourcePath: source, worksheet: worksheet).Residuals;
 
             var redactedKeys = redacted.Select(SpanKey).ToHashSet();
             return everything

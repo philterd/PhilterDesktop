@@ -165,6 +165,16 @@ namespace PhilterData
                 .OrderBy(x => x.Version)
                 .ToList();
 
+        /// <summary>
+        /// The worksheet a version applies to; empty for the whole workbook. Versions made by Modify Redaction
+        /// before 1.5.0 didn't save it, so for those it comes from the version they were copied from.
+        /// </summary>
+        public string WorksheetFor(RedactionVersionEntity version) =>
+            !string.IsNullOrEmpty(version.Worksheet)
+                ? version.Worksheet
+                : GetForDocument(version.DocumentId)
+                    .LastOrDefault(v => v.Version < version.Version && !string.IsNullOrEmpty(v.Worksheet))?.Worksheet ?? string.Empty;
+
         /// <summary>The next version number to assign for a document (1 if none exist).</summary>
         public int NextVersionNumber(ObjectId documentId)
         {

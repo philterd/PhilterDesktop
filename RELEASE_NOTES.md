@@ -55,6 +55,10 @@ All notable changes to Philter Desktop are recorded here, newest first.
   policy turns on. For a Word document with shapes or charts, or an Excel workbook with comments, headers,
   footers, or charts, it tried to send that text to port 8080 on the same computer. Usually it then
   stopped with an error. If another program answered there, that program received the text.
+- **Fixed:** after **New Version** in Modify Redaction, redacting one worksheet of an Excel workbook that
+  has several could leave the listed values readable. The new version didn't remember which worksheet was
+  redacted. Copies written that way before this release may still show those values: open the version,
+  click **Redact** again, and delete the old copy.
 - **Fixed:** an imported policy, or one edited as JSON, could make Philter Desktop send text from your
   documents to a server the policy named. A replacement **generator** (Ollama) received the values found
   by the strategies that used it. Philter Desktop now ignores generators, and those strategies use their
