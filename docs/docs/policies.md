@@ -48,7 +48,8 @@ Desktop can detect, organized into **tabs** (one category per tab):
    A few detectors also show **Options** at the top of that dialog that change what they match: for
    example, **EIN** can skip prefixes the IRS never issued, and **Phone Number** has a **Leniency**
    setting that controls how strictly a number must look like a real one. Each is described on
-   [Supported Filters](supported-filters.md).
+   [Supported Filters](supported-filters.md), and the ones for medical numbers under
+   [Medical numbers and cue words](#medical-numbers-and-cue-words).
 
 You do **not** have to configure every detector. A detector that's turned on but not configured uses a
 default: the detected text is replaced with a **marker that names what was removed**, like
@@ -68,7 +69,7 @@ Template…**. Philter Desktop offers a small set of starting points:
   email, phone, credit cards, dates such as dates of birth, and so on) plus on-device name detection.
   A safe general-purpose start. (This is also the **default** policy applied to new documents.)
 - **HIPAA Safe Harbor (template)**: broad coverage aimed at the kinds of information called out by the
-  HIPAA Safe Harbor standard (names, dates, locations, ages, and more). Deliberately thorough, so
+  HIPAA Safe Harbor standard (names, dates, locations, ages, medical record numbers, and more). Deliberately thorough, so
   expect to review some over-redaction.
 - **Legal court filing (template)**: the personal data commonly redacted in court filings (names,
   taxpayer identification numbers — Social Security numbers, EINs, and ITINs — dates, and financial
@@ -271,6 +272,42 @@ hand.
     Philter Desktop** to restore the built-in name detection, and re-redact anything that was processed
     while it was unavailable.
 
+## Medical numbers and cue words
+
+The **Medical** tab has detectors for numbers found in health records. They're on in a new policy made from the
+**HIPAA Safe Harbor** template or the wizard's healthcare option, and off in others until you turn them on.
+
+**NPI**, **DEA Number**, and **MBI** (Medicare Beneficiary Identifier) are found by their own format. An NPI
+or DEA number must also have a valid check digit. An MBI has none, so another value in the same format is
+redacted too.
+
+**Medical Record Number**, **Health Plan Member ID**, and **Device Identifier** look different at every
+organization, so they're found by the **cue word** before them, such as *MRN*. The cue word itself stays:
+`MRN 12345678` becomes `MRN {{{REDACTED-medical-record-number}}}`.
+
+| Detector | Built-in cue words | Built-in pattern |
+|----------|--------------------|------------------|
+| Medical Record Number | MRN, MR #, med rec #, medical record #, medical record no., medical record number, chart #, chart number | 6 to 12 letters, digits, and hyphens |
+| Health Plan Member ID | member ID, member #, member number, subscriber ID, subscriber #, subscriber number, beneficiary ID, Medicaid ID, insurance ID | 6 to 20 letters, digits, and hyphens |
+| Device Identifier (serial numbers) | serial number, serial no., serial #, S/N, SN, device ID | 4 to 20 letters, digits, and hyphens |
+
+The value needs at least one digit, and upper and lower case cue words are treated the same. A space, a colon, or
+a `#` must come between the cue word and the value. `MRN-1234567` and `MRN1234567` are read as one word and
+**aren't found**, so add a [custom identifier](#redacting-your-own-special-identifiers-custom-identifiers) for those.
+
+!!! warning "A value with no cue word shortly before it is not redacted"
+    For example, a medical record number alone in a table column, or in a page header without *MRN*, stays
+    readable. The cue word must be within the few words before the value. The exception is a device identifier
+    (UDI) with a valid check digit or character, such as `(01)00812345000016`, which is found without one.
+
+Click **Configure…** to change what these three look for:
+
+- **Your cue words**: one on each line, for the labels your documents use, such as *Hospital no.*
+- **Also use the built-in cue words**: clear this to use only yours. You then need at least one.
+- **Your patterns**: one [regular expression](#redacting-your-own-special-identifiers-custom-identifiers) on
+  each line, for values the built-in pattern doesn't fit. They replace it. Describe only the value, not the cue
+  word before it. For **Device Identifier** they apply to serial numbers.
+
 ## Redacting your own special identifiers (Custom Identifiers)
 
 Beyond the built-in types, you can teach Philter Desktop to remove information that follows **your
@@ -298,6 +335,10 @@ Some example identifiers and the regular expressions that match them:
 | Patient ID (`PT-00123456`) | `\bPT-\d{8}\b` |
 | Vehicle Identification Number (`1HGCM82633A004352`) | `\b[A-HJ-NPR-Z0-9]{17}\b` |
 | Claim number (`CLM0123456789`) | `\bCLM\d{10}\b` |
+
+For a medical record number written after its label, such as `MRN 1234567` or `MRN: 1234567`, use the built-in
+[Medical Record Number](#medical-numbers-and-cue-words) detector. It doesn't find `MRN-1234567`, so keep a custom
+identifier for that form.
 
 Adjust these to match your organization's exact format. After redacting, use
 [the leftover check](redacting-documents.md#checking-the-result-for-anything-missed-leftover-check) to confirm

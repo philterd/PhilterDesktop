@@ -190,7 +190,7 @@ namespace PhilterDesktop.Tests
         [InlineData("CustomDictionary", "client-names", "Client Names")]
         [InlineData("Other", "", "Other")]
         [InlineData("", "", "Other")]
-        [InlineData("", "account-id", "Account Id")]
+        [InlineData("", "account-id", "Account ID")]
         public void GenericTypes_ShowTheirClassification(string filterType, string classification, string shown) =>
             Assert.Equal(shown, RedactionReport.FriendlyType(new RedactionSpanEntity { FilterType = filterType, Classification = classification }));
 

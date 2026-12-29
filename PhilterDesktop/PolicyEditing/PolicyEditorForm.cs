@@ -473,7 +473,10 @@ namespace PhilterDesktop.PolicyEditing
 
                 Type strategyType = strategiesProp.PropertyType.GetGenericArguments()[0];
                 IEnumerable existing = (IEnumerable?)strategiesProp.GetValue(filter) ?? Array.Empty<object>();
-                using var dlg = new FilterStrategiesForm(name, existing, strategyType, toggles, _policy);
+                using var dlg = new FilterStrategiesForm(name, existing, strategyType, toggles, _policy)
+                {
+                    OptionsError = () => FilterOptions.GetError(filter, optionBindings)
+                };
                 if (dlg.ShowDialog(this) == DialogResult.OK)
                 {
                     IList result = dlg.BuildResultList();

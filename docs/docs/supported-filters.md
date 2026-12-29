@@ -106,11 +106,14 @@ produced in discovery.
 - **Hospital**: the name of a hospital or medical facility, common in personal-injury and
   medical-records work.
 - **Medical Record Number**: a number that follows a label such as *MRN*.
-- **Health Plan Member Id**: an ID that follows a label such as *Member ID*.
+- **Health Plan Member ID**: an ID that follows a label such as *Member ID*.
 - **MBI (Medicare Beneficiary Identifier)**: e.g., *1EG4-TE5-MK73*.
 - **NPI (National Provider Identifier)**: ten digits ending in a valid check digit, e.g., *1234567893*.
 - **DEA Number**: a DEA registration number ending in a valid check digit, e.g., *AB1234563*.
 - **Device Identifier**: a medical device UDI, or a serial number that follows a label such as *S/N*.
+
+You can add your own labels for the three that need one. See
+[Policies → Medical numbers and cue words](policies.md#medical-numbers-and-cue-words).
 
 ## Other
 

@@ -49,6 +49,7 @@ namespace PhilterDesktop.Tests
         private static readonly string[] CodeBuilt =
         {
             "policy-editor", "policy-wizard", "filter-strategies", "filter-strategies-options", "filter-strategies-choice",
+            "filter-strategies-lists",
             "add-filter-strategy", "replacement-policy",
             "custom-identifiers", "custom-identifier", "policy-json", "pdf-regions", "add-region", "pdf-region-picker",
             "pheye-model", "ocr-advanced", "work-license", "work-license-licensed", "usage-choice", "usage-choice-work",
@@ -71,6 +72,8 @@ namespace PhilterDesktop.Tests
             "add-filter-strategy" => new AddFilterStrategyForm(new SsnFilterStrategy(), "SSN"),
             "filter-strategies-options" => new FilterStrategiesForm("EIN", Array.Empty<object>(), typeof(SsnFilterStrategy),
                 new[] { new FilterOptionToggle { Label = "Only valid prefixes", Description = "Skip numbers whose prefix the IRS never issued.", Value = true } }),
+            "filter-strategies-lists" => new FilterStrategiesForm("Health Plan Member ID", Array.Empty<object>(), typeof(HealthPlanMemberIdFilterStrategy),
+                FilterOptions.For("HealthPlanMemberId").Select(o => FilterOptions.Read(o, new HealthPlanMemberId())!).ToList()),
             "filter-strategies-choice" => new FilterStrategiesForm("Phone Number", Array.Empty<object>(), typeof(PhoneNumberFilterStrategy),
                 new[] { FilterOptions.Read(FilterOptions.For("PhoneNumber")[0], new PhoneNumber { Leniency = "STRICT_GROUPING" })! }),
             "replacement-policy" => new ReplacementPolicyForm("Clinic intake", ".xlsx", new[] { "default", "Legal" }),

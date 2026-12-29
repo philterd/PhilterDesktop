@@ -33,10 +33,12 @@ namespace PhilterDesktop.PolicyEditing
         private readonly PhileasPolicy? _policy; // holds the encryption key references
         private readonly List<(CheckBox Box, FilterOptionToggle Toggle)> _optionChecks = new();
         private readonly List<(ComboBox Combo, FilterOptionToggle Toggle)> _optionCombos = new();
+        private readonly List<(TextBox Box, string Shown, FilterOptionToggle Toggle)> _optionLists = new();
         private readonly List<(Label Label, IReadOnlyList<FilterOptionChoice> Choices)> _choiceDescriptions = new();
         private FlowLayoutPanel? _optionsPanel;
         private const int CheckOptionHeight = 46;
         private const int ChoiceOptionHeight = 150;
+        private const int ListOptionHeight = 116;
         private static readonly Size ButtonSize = new(90, 34);
 
         private readonly ListBox _list = new() { Dock = DockStyle.Fill, IntegralHeight = false };
@@ -46,9 +48,16 @@ namespace PhilterDesktop.PolicyEditing
         private readonly Button _ok = new() { Text = "OK", DialogResult = DialogResult.OK, Size = ButtonSize };
         private readonly Button _cancel = new() { Text = "Cancel", DialogResult = DialogResult.Cancel, Size = ButtonSize };
 
+        /// <summary>Says why the options can't be saved, or null when they can. Checked when the user clicks OK.</summary>
+        internal Func<string?>? OptionsError;
+
+        /// <summary>Shows a problem with the options. Tests replace it to read the message.</summary>
+        internal Action<string> ShowOptionsError;
+
         public FilterStrategiesForm(string filterTypeDisplay, IEnumerable existing, Type strategyType,
             IReadOnlyList<FilterOptionToggle>? options = null, PhileasPolicy? policy = null)
         {
+            ShowOptionsError = message => MessageBox.Show(this, message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             _display = filterTypeDisplay;
             _policy = policy;
             _strategyType = strategyType;
@@ -74,19 +83,27 @@ namespace PhilterDesktop.PolicyEditing
             _remove.Click += OnRemove;
             // Copy the option checkboxes back into the toggles when the user accepts. The button's
             // DialogResult closes the form after this handler runs, so the caller sees the new values.
-            _ok.Click += (_, _) => ApplyOptions();
+            _ok.Click += (_, _) =>
+            {
+                ApplyOptions();
+                if (OptionsError?.Invoke() is { } error)
+                {
+                    DialogResult = DialogResult.None; // keep the dialog open so it can be fixed
+                    ShowOptionsError(error);
+                }
+            };
 
             ModernTheme.Apply(this);
             ModernTheme.MakePrimary(_ok);
             FitChoiceOptions();
         }
 
-        // Drop-down descriptions wrap to however many lines the font and DPI need, so size them once
+        // Descriptions wrap to however many lines the font and DPI need, so size them once
         // themed: each selected-value line fits its longest description (no jump when the selection
         // changes), and the dialog grows by whatever the options need beyond the estimate.
         private void FitChoiceOptions()
         {
-            if (_optionsPanel is null || _choiceDescriptions.Count == 0)
+            if (_optionsPanel is null)
             {
                 return;
             }
@@ -112,6 +129,34 @@ namespace PhilterDesktop.PolicyEditing
             }
         }
 
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            FitTo(Screen.FromControl(this).WorkingArea);
+        }
+
+        /// <summary>
+        /// Keeps OK and Cancel on a small or scaled-up screen: the options scroll when the window can't be tall
+        /// enough for them.
+        /// </summary>
+        internal void FitTo(Rectangle area)
+        {
+            int over = Height - area.Height;
+            if (over <= 0)
+            {
+                return;
+            }
+            // The strategies list gives up what it can first, down to the smallest size the window allows.
+            int fromOptions = Math.Max(0, MinimumSize.Height - area.Height);
+            if (_optionsPanel is not null)
+            {
+                _optionsPanel.Height = Math.Max(LogicalToDeviceUnits(80), _optionsPanel.Height - fromOptions);
+            }
+            MinimumSize = new Size(MinimumSize.Width, Math.Min(MinimumSize.Height, area.Height));
+            Height = area.Height;
+            Top = Math.Max(area.Top, Math.Min(Top, area.Bottom - Height));
+        }
+
         /// <summary>Copies the current option checkbox states into their toggles. Invoked when the user
         /// accepts the dialog (OK), so the caller reads the updated <see cref="FilterOptionToggle.Value"/>.</summary>
         internal void ApplyOptions()
@@ -127,10 +172,18 @@ namespace PhilterDesktop.PolicyEditing
                     toggle.Choice = toggle.Choices![combo.SelectedIndex].Value;
                 }
             }
+            foreach ((TextBox box, string shown, FilterOptionToggle toggle) in _optionLists)
+            {
+                if (box.Text != shown)
+                {
+                    toggle.Lines = box.Lines;
+                }
+            }
         }
 
         private int OptionsHeight() =>
-            _options.Count == 0 ? 0 : 12 + _options.Sum(o => o.Choices is null ? CheckOptionHeight : ChoiceOptionHeight);
+            _options.Count == 0 ? 0 : 12 + _options.Sum(o =>
+                o.Lines is not null ? ListOptionHeight : o.Choices is null ? CheckOptionHeight : ChoiceOptionHeight);
 
         /// <summary>Builds a strongly-typed <c>List&lt;TStrategy&gt;</c> of the edited items.</summary>
         public IList BuildResultList()
@@ -192,14 +245,19 @@ namespace PhilterDesktop.PolicyEditing
                     AddChoiceOption(panel, toggle, choices);
                     continue;
                 }
+                if (toggle.Lines is not null)
+                {
+                    AddListOption(panel, toggle);
+                    continue;
+                }
                 var box = new CheckBox { Text = toggle.Label, Checked = toggle.Value, AutoSize = true, Margin = new Padding(0, 0, 0, 0) };
                 panel.Controls.Add(box);
                 panel.Controls.Add(new Label
                 {
                     Text = toggle.Description,
-                    AutoSize = false,
-                    Width = 400,
-                    Height = 28,
+                    AutoSize = true,
+                    MinimumSize = new Size(400, 28),
+                    MaximumSize = new Size(400, 0),
                     ForeColor = ModernTheme.SubtleText,
                     Font = new Font(ModernTheme.UiFont.FontFamily, 8f),
                     Margin = new Padding(20, 0, 0, 6)
@@ -207,6 +265,37 @@ namespace PhilterDesktop.PolicyEditing
                 _optionChecks.Add((box, toggle));
             }
             return panel;
+        }
+
+        // A list option: its label, a box with one entry on each line, then its description.
+        private void AddListOption(FlowLayoutPanel panel, FilterOptionToggle toggle)
+        {
+            panel.Controls.Add(new Label { Text = toggle.Label, AutoSize = true, Margin = new Padding(0, 0, 0, 2) });
+            // One entry on each line can't hold an entry with a line break of its own, which edited JSON can have.
+            bool readOnly = toggle.Lines!.Any(line => line?.IndexOfAny(new[] { '\r', '\n' }) >= 0);
+            var box = new TextBox
+            {
+                Multiline = true,
+                ReadOnly = readOnly,
+                AcceptsReturn = true,
+                WordWrap = false,
+                ScrollBars = ScrollBars.Vertical,
+                Size = new Size(410, 56),
+                Lines = toggle.Lines!.Select(line => line ?? string.Empty).ToArray(),
+                AccessibleName = toggle.Label,
+                Margin = new Padding(0, 0, 0, 2)
+            };
+            panel.Controls.Add(box);
+            panel.Controls.Add(new Label
+            {
+                Text = readOnly ? "An entry has a line break in it, so change these with Edit JSON." : toggle.Description,
+                AutoSize = true,
+                MaximumSize = new Size(400, 0),
+                ForeColor = ModernTheme.SubtleText,
+                Font = new Font(ModernTheme.UiFont.FontFamily, 8f),
+                Margin = new Padding(0, 0, 0, 8)
+            });
+            _optionLists.Add((box, box.Text, toggle));
         }
 
         // A drop-down option: its label, the list, the selected value's description, then the option's own.

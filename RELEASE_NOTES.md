@@ -23,8 +23,10 @@ All notable changes to Philter Desktop are recorded here, newest first.
   redacted. If you relied on it, review those policies; a policy that used only this filter now redacts
   nothing. To redact the codes, add a custom identifier for them. The Policy Editor
   tells you when you open a policy that used it.
-- **New:** medical filters for **Medical Record Number**, **Health Plan Member Id**, **MBI**, **NPI**,
-  **DEA Number**, and **Device Identifier**. They are off in existing policies.
+- **New:** medical filters for **Medical Record Number**, **Health Plan Member ID**, **MBI**, **NPI**,
+  **DEA Number**, and **Device Identifier**. They are off in existing policies, and on in new ones made from
+  the **HIPAA Safe Harbor** template or the wizard's healthcare option. **Configure…** sets the words
+  that must come before a medical record number, member ID, or device serial number, and its pattern.
 - **Changed:** passport numbers other than nine-digit ones are redacted only near a word such as
   *Passport*.
 - **Changed:** custom identifiers are replaced with `{{{REDACTED-id}}}` by default instead of

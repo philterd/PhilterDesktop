@@ -160,7 +160,7 @@ namespace PhilterDesktop.PolicyEditing
     /// <summary>
     /// An option a filter exposes beyond its strategies, shown in the filter's Configure dialog.
     /// <see cref="Property"/> is the Phileas filter property (read/set by reflection). Without
-    /// <see cref="Choices"/> it is a boolean checkbox; with them, a string drop-down.
+    /// <see cref="Choices"/> or <see cref="IsList"/> it is a boolean checkbox; with choices, a string drop-down.
     /// </summary>
     internal sealed record FilterOption(string Property, string Label, string Description, bool Default)
     {
@@ -171,13 +171,16 @@ namespace PhilterDesktop.PolicyEditing
         public IReadOnlyList<FilterOptionChoice>? Choices { get; init; }
 
         public bool IsChoice => Choices is { Count: > 0 };
+
+        /// <summary>A list of text, shown as a box with one entry on each line.</summary>
+        public bool IsList { get; init; }
     }
 
     /// <summary>One value of a drop-down option: the string saved in the policy, and how it's shown.</summary>
     internal sealed record FilterOptionChoice(string Value, string Label, string Description);
 
     /// <summary>
-    /// Filter-level boolean options the editor surfaces in the Configure dialog, keyed by the Phileas
+    /// Filter-level options the editor surfaces in the Configure dialog, keyed by the Phileas
     /// <c>Identifiers</c> property name. Only filters listed here show an Options section; anything else
     /// shows just its strategies (unchanged). Kept explicit (rather than reflecting every bool property)
     /// so no unintended engine field leaks into the UI.
@@ -243,7 +246,105 @@ namespace PhilterDesktop.PolicyEditing
                         }
                     },
                 },
+                ["MedicalRecordNumber"] = CueWordOptions(
+                    "A number is redacted only when one of these or a built-in one comes shortly before it.",
+                    "MRN, MR #, med rec #, medical record #, medical record no., medical record number, chart #, chart number.",
+                    "6 to 12"),
+                ["HealthPlanMemberId"] = CueWordOptions(
+                    "An ID is redacted only when one of these or a built-in one comes shortly before it.",
+                    "member ID, member #, member number, subscriber ID, subscriber #, subscriber number, beneficiary ID, " +
+                    "Medicaid ID, insurance ID.",
+                    "6 to 20"),
+                ["DeviceIdentifier"] = CueWordOptions(
+                    "A serial number is redacted only when one of these or a built-in one comes shortly before it. A UDI with a valid " +
+                    "check digit doesn't need one.",
+                    "serial number, serial no., serial #, S/N, SN, device ID.",
+                    "4 to 20"),
             };
+
+        // The settings shared by the filters that find a value by the words before it.
+        private static FilterOption[] CueWordOptions(string cueWords, string builtIn, string length) => new[]
+        {
+            new FilterOption("CueWords", "Your cue words (one on each line)", cueWords, Default: false) { IsList = true },
+            new FilterOption("DefaultCueWords", "Also use the built-in cue words", builtIn, Default: true),
+            new FilterOption("Patterns", "Your patterns (one regular expression on each line)",
+                "What the value itself looks like, without its cue word. These replace the built-in pattern: " +
+                length + " letters, digits, and hyphens, with at least one digit.", Default: false) { IsList = true },
+        };
+
+        /// <summary>
+        /// Why the engine couldn't use a cue word filter with these settings, or null when it can. Also refuses a
+        /// new cue word that can never match, such as one with only symbols, because the engine accepts it.
+        /// </summary>
+        public static string? GetError(object filter, IEnumerable<(FilterOption Option, FilterOptionToggle Toggle)> settings)
+        {
+            if (filter is not AbstractCueWordPolicyFilter current)
+            {
+                return null;
+            }
+            AbstractCueWordPolicyFilter New()
+            {
+                var created = (AbstractCueWordPolicyFilter)Activator.CreateInstance(filter.GetType())!;
+                created.WindowSize = current.WindowSize;
+                return created;
+            }
+
+            AbstractCueWordPolicyFilter changed = New();
+            foreach ((FilterOption option, FilterOptionToggle toggle) in settings)
+            {
+                Write(option, changed, toggle);
+            }
+            List<string?> cueWords = (changed.CueWords ?? new List<string?>()).Where(cueWord => !string.IsNullOrWhiteSpace(cueWord)).ToList();
+            if (!changed.DefaultCueWords && cueWords.Count == 0)
+            {
+                return "With the built-in cue words turned off, add at least one of your own. Otherwise nothing would be found.";
+            }
+
+            bool CanMatch(string? cueWord)
+            {
+                const string value = "12345678"; // fits every built-in pattern
+                AbstractCueWordPolicyFilter one = New();
+                one.CueWords = new List<string?> { cueWord };
+                one.DefaultCueWords = false;
+                return !new Phileas.Services.FilterService().Filter(With(one), "cue-word-check", 0, $"{cueWord} {value}")
+                    .FilteredText.EndsWith(value, StringComparison.Ordinal);
+            }
+
+            foreach (string? pattern in changed.Patterns ?? new List<string?>())
+            {
+                AbstractCueWordPolicyFilter one = New();
+                one.Patterns = new List<string?> { pattern };
+                try
+                {
+                    PolicyLoader.Load(PolicySerializer.SerializeToJson(With(one)));
+                }
+                catch (PolicyValidationException ex)
+                {
+                    string reason = ex.Errors.FirstOrDefault() ?? ex.Message;
+                    int start = reason.IndexOf(": ", StringComparison.Ordinal);
+                    return $"This pattern can't be used:{Environment.NewLine}{Environment.NewLine}{pattern}" +
+                           $"{Environment.NewLine}{Environment.NewLine}Reason: {(start < 0 ? reason : reason[(start + 2)..])}.";
+                }
+            }
+
+            // One the policy already had is let through, unless nothing else is left to find a value.
+            bool noneWork = !changed.DefaultCueWords && !cueWords.Any(CanMatch);
+            foreach (string? cueWord in noneWork ? cueWords : cueWords.Except(current.CueWords ?? new List<string?>()))
+            {
+                if (!CanMatch(cueWord))
+                {
+                    return $"The cue word \"{cueWord}\" would never match. Use one with a letter or number, and no more than a few words.";
+                }
+            }
+            return null;
+        }
+
+        private static PhileasPolicy With(AbstractCueWordPolicyFilter filter)
+        {
+            var policy = new PhileasPolicy { Identifiers = new Identifiers() };
+            typeof(Identifiers).GetProperties().Single(p => p.PropertyType == filter.GetType()).SetValue(policy.Identifiers, filter);
+            return policy;
+        }
 
         /// <summary>The registered options for a filter, or an empty list if it has none.</summary>
         public static IReadOnlyList<FilterOption> For(string filterProperty) =>
@@ -251,18 +352,24 @@ namespace PhilterDesktop.PolicyEditing
 
         /// <summary>
         /// The dialog state for <paramref name="option"/>, seeded from <paramref name="filter"/>; null if the
-        /// filter has no writable property of the right type (bool, or string for a drop-down).
+        /// filter has no writable property of the right type (bool, string for a drop-down, or a list of text).
         /// </summary>
         public static FilterOptionToggle? Read(FilterOption option, object filter)
         {
             PropertyInfo? prop = filter.GetType().GetProperty(option.Property);
-            Type expected = option.IsChoice ? typeof(string) : typeof(bool);
+            Type expected = option.IsList ? typeof(List<string>) : option.IsChoice ? typeof(string) : typeof(bool);
             if (prop is null || prop.PropertyType != expected || !prop.CanWrite)
             {
                 return null;
             }
 
             var toggle = new FilterOptionToggle { Label = option.Label, Description = option.Description };
+            if (option.IsList)
+            {
+                toggle.OriginalLines = prop.GetValue(filter) as List<string?>;
+                toggle.Lines = Lines(toggle.OriginalLines);
+                return toggle;
+            }
             if (!option.IsChoice)
             {
                 toggle.Value = prop.GetValue(filter) is bool b ? b : option.Default;
@@ -289,7 +396,13 @@ namespace PhilterDesktop.PolicyEditing
         public static void Write(FilterOption option, object filter, FilterOptionToggle toggle)
         {
             PropertyInfo prop = filter.GetType().GetProperty(option.Property)!;
-            if (option.IsChoice)
+            if (option.IsList)
+            {
+                // The engine refuses an empty list of patterns, so an empty box leaves the property out.
+                List<string?> lines = Lines(toggle.Lines);
+                prop.SetValue(filter, lines.SequenceEqual(Lines(toggle.OriginalLines)) ? toggle.OriginalLines : lines.Count == 0 ? null : lines);
+            }
+            else if (option.IsChoice)
             {
                 string defaultValue = option.Choices![0].Value;
                 bool unchanged = toggle.Choice == (toggle.Original ?? defaultValue);
@@ -300,11 +413,15 @@ namespace PhilterDesktop.PolicyEditing
                 prop.SetValue(filter, toggle.Value);
             }
         }
+
+        // The entries without blank or repeated ones, or the spaces around them, which are easy to paste by accident.
+        private static List<string?> Lines(IEnumerable<string?>? lines) =>
+            (lines ?? Array.Empty<string?>()).Where(line => !string.IsNullOrWhiteSpace(line)).Select(line => (string?)line!.Trim()).Distinct().ToList();
     }
 
     /// <summary>
     /// Runtime state for one filter option: a checkbox (<see cref="Value"/>) or, when <see cref="Choices"/>
-    /// is set, a drop-down (<see cref="Choice"/>). The editor seeds it from the filter, the dialog updates it
+    /// is set, a drop-down (<see cref="Choice"/>), or a list (<see cref="Lines"/>). The editor seeds it from the filter, the dialog updates it
     /// on OK, and the editor writes it back.
     /// </summary>
     internal sealed class FilterOptionToggle
@@ -316,6 +433,10 @@ namespace PhilterDesktop.PolicyEditing
         public string? Choice;
         /// <summary>The drop-down option's value as read from the policy (null when unset).</summary>
         public string? Original;
+        /// <summary>A list option's entries; null for the other kinds.</summary>
+        public IReadOnlyList<string?>? Lines;
+        /// <summary>The list as read from the policy (null when unset).</summary>
+        public List<string?>? OriginalLines;
     }
 
     /// <summary>Turns a PascalCase filter/property name into a spaced, acronym-aware label.</summary>
@@ -325,7 +446,7 @@ namespace PhilterDesktop.PolicyEditing
         {
             ["Ssn"] = "SSN", ["Vin"] = "VIN", ["Url"] = "URL",
             ["Ip"] = "IP", ["Iban"] = "IBAN", ["Mac"] = "MAC", ["Ein"] = "EIN",
-            ["Itin"] = "ITIN", ["Sin"] = "SIN", ["Npi"] = "NPI", ["Dea"] = "DEA", ["Mbi"] = "MBI"
+            ["Itin"] = "ITIN", ["Sin"] = "SIN", ["Npi"] = "NPI", ["Dea"] = "DEA", ["Mbi"] = "MBI", ["Id"] = "ID"
         };
 
         public static string Humanize(string name)

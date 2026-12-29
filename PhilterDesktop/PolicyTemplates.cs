@@ -51,7 +51,8 @@ namespace PhilterDesktop
                 "hipaa-safe-harbor",
                 "HIPAA Safe Harbor (template)",
                 "Broad coverage aimed at the HIPAA Safe Harbor identifiers: names, dates, phone, email, SSN, " +
-                "IP and URLs, ZIP codes, ages, geographic terms (city/county), and hospital names. " +
+                "IP and URLs, ZIP codes, ages, geographic terms (city/county), hospital names, medical record and " +
+                "health plan numbers, provider numbers (NPI and DEA), and device identifiers. " +
                 "Deliberately aggressive — expect some over-redaction to review.",
                 BuildHipaaSafeHarbor),
 
@@ -93,6 +94,12 @@ namespace PhilterDesktop
                     City = new City(),
                     County = new County(),
                     Hospital = new Hospital(),
+                    MedicalRecordNumber = new MedicalRecordNumber(),
+                    HealthPlanMemberId = new HealthPlanMemberId(),
+                    Mbi = new Mbi(),
+                    Npi = new Npi(),
+                    DeaNumber = new DeaNumber(),
+                    DeviceIdentifier = new DeviceIdentifier(),
                     PhEyes = new List<PhEye> { Names() }
                 }
             };
