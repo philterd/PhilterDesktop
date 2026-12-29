@@ -29,20 +29,29 @@ namespace PhilterDesktop
     {
         /// <summary>
         /// True when <paramref name="span"/> still lines up with <paramref name="text"/>: it lies inside the
-        /// text and, when it has saved text, covers exactly that text. A span with no saved text (one added
-        /// by position) can only be bounds-checked.
+        /// text and, when it has saved text, covers exactly that text. Whitespace around the text is ignored,
+        /// because the database trims strings when it saves them. A span with no saved text (one added by
+        /// position) can only be bounds-checked.
         /// </summary>
-        public static bool LinesUp(string text, RedactionSpanEntity span)
-        {
-            bool inBounds = span.CharacterStart >= 0 && span.CharacterEnd > span.CharacterStart && span.CharacterEnd <= text.Length;
-            if (!inBounds)
-            {
-                return false;
-            }
-            return string.IsNullOrEmpty(span.Text)
-                || (span.CharacterEnd - span.CharacterStart == span.Text.Length
-                    && string.CompareOrdinal(text, span.CharacterStart, span.Text, 0, span.Text.Length) == 0);
-        }
+        public static bool LinesUp(string text, RedactionSpanEntity span) =>
+            InBounds(text, span)
+            && (string.IsNullOrEmpty(span.Text)
+                || text.AsSpan(span.CharacterStart, span.CharacterEnd - span.CharacterStart).Trim()
+                    .SequenceEqual(span.Text.AsSpan().Trim()));
+
+        /// <summary>
+        /// True when a hand-added <paramref name="span"/> doesn't line up and its saved text isn't even the
+        /// length of its range. Version 1.4.0 and earlier left the text behind when a position was edited, so
+        /// this doesn't show that the document changed: the user has to say whether the position is right.
+        /// </summary>
+        public static bool NeedsConfirmation(string text, RedactionSpanEntity span) =>
+            span.UserAdded
+            && InBounds(text, span)
+            && !LinesUp(text, span)
+            && span.Text.Length != span.CharacterEnd - span.CharacterStart;
+
+        private static bool InBounds(string text, RedactionSpanEntity span) =>
+            span.CharacterStart >= 0 && span.CharacterEnd > span.CharacterStart && span.CharacterEnd <= text.Length;
 
         /// <summary>The spans that no longer line up with <paramref name="text"/>, in their saved order.</summary>
         public static List<RedactionSpanEntity> Unmatched(string text, IEnumerable<RedactionSpanEntity> spans) =>

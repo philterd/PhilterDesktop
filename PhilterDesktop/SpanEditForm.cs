@@ -54,6 +54,13 @@ namespace PhilterDesktop
         public double UpperRightY => (double)_ury.Value;
         public string Replacement => _replacement.Text;
 
+        // The offsets first shown, which can be lower than the span's own when the text got shorter.
+        private int _shownStart;
+        private int _shownStop;
+
+        /// <summary>True when the user changed the start or stop offset, not just the replacement.</summary>
+        public bool OffsetsChanged => Start != _shownStart || Stop != _shownStop;
+
         /// <summary>Parameterless constructor (required by the Windows Forms designer).</summary>
         public SpanEditForm()
         {
@@ -113,6 +120,9 @@ namespace PhilterDesktop
                 UpdateParagraphOffsetBounds();
                 _paragraph.ValueChanged += (_, _) => UpdateParagraphOffsetBounds();
             }
+
+            _shownStart = Start;
+            _shownStop = Stop;
 
             foreach (NumericUpDown n in new[] { _paragraph, _start, _stop, _page, _llx, _lly, _urx, _ury })
             {

@@ -349,6 +349,10 @@ every redaction still lines up with the original's text. If the document has cha
 redacted, it lists the redactions that no longer match and writes no new copy. Redact the document
 again from the main window to detect its current text, or edit or remove those redactions.
 
+In a plain text file, a redaction whose position you edited in version 1.4.0 or earlier can't be checked
+this way. Philter Desktop shows the text it would redact and asks whether that's right before writing
+the copy.
+
 Re-redacting produces a **new** output that hasn't been checked yet, so the document's earlier
 leftover check result is cleared (its **Leftovers** status returns to **Not checked**). Run **Check for
 Leftover PII** again on the new copy if you want it re-checked before sharing.

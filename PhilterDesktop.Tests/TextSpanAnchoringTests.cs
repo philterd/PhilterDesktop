@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+using System.Reflection;
+using System.Runtime.ExceptionServices;
+using LiteDB;
 using Phileas.Policy;
 using Phileas.Policy.Filters;
 using Phileas.Services;
@@ -173,6 +176,147 @@ namespace PhilterDesktop.Tests
             await RedactionService.ApplySpansAsync(input, File("v2.csv"), ".csv", highlight: false, spans);
 
             Assert.Equal(System.IO.File.ReadAllText(File("v1.csv")), System.IO.File.ReadAllText(File("v2.csv")));
+        }
+
+        // --- Spans saved to the database, which trims strings ------------------------------------------
+
+        [Fact]
+        public async Task Csv_ValueWithSurroundingSpace_ReappliesAfterBeingSaved()
+        {
+            string input = Write("people.csv", "name, ssn\r\nJane, 123-45-6789 \r\n");
+            List<RedactionSpanEntity> spans = SaveAndLoad(await RedactionService.RedactFileAsync(
+                input, File("v1.csv"), EmailSsnPolicy(), "ctx", fullyRedactedColumns: new[] { 2 }));
+            Assert.Equal("123-45-6789", Assert.Single(spans).Text); // trimmed
+
+            await RedactionService.ApplySpansAsync(input, File("v2.csv"), ".csv", highlight: false, spans);
+
+            Assert.Equal(System.IO.File.ReadAllText(File("v1.csv")), System.IO.File.ReadAllText(File("v2.csv")));
+        }
+
+        [Fact]
+        public async Task Text_SelectionWithSurroundingSpace_ReappliesAfterBeingSaved()
+        {
+            const string text = "Hi John Smith \r\nbye";
+            string input = Write("notes.txt", text);
+
+            await RedactionService.ApplySpansAsync(input, File("v2.txt"), ".txt", highlight: false,
+                SaveAndLoad(new[] { ManualRedaction.FromSelection(text, 2, 14)! }));
+
+            Assert.DoesNotContain("John Smith", System.IO.File.ReadAllText(File("v2.txt")));
+        }
+
+        // --- Editing a hand-added redaction ------------------------------------------------------------
+
+        [Fact]
+        public void Edit_ReplacementOnly_KeepsTheSavedText_SoAChangedSourceIsStillRefused() => OnSta(() =>
+        {
+            const string changed = "Case 2291 notes\r\nContact John Smith.";
+            RedactionSpanEntity span = Span(8, 18, "John Smith", userAdded: true);
+            using var dlg = new SpanEditForm("Edit", SpanPositionKind.TextOffset, span, positionEditable: true, maxOffset: changed.Length);
+            SetField(dlg, "_replacement", "[NAME]");
+
+            ModifyRedactionForm.ApplyEdit(span, SpanPositionKind.TextOffset, dlg, positionEditable: true, null, changed);
+
+            Assert.Equal("[NAME]", span.Replacement);
+            Assert.Equal("John Smith", span.Text);
+            Assert.False(TextSpanAnchoring.LinesUp(changed, span));
+        });
+
+        [Fact]
+        public void Edit_ReplacementOnly_WhenTheSourceGotShorter_KeepsThePosition() => OnSta(() =>
+        {
+            // The dialog caps the offsets it shows at the text's length; that isn't the user moving the span.
+            RedactionSpanEntity span = Span(8, 18, "John Smith", userAdded: true);
+            using var dlg = new SpanEditForm("Edit", SpanPositionKind.TextOffset, span, positionEditable: true, maxOffset: 12);
+
+            ModifyRedactionForm.ApplyEdit(span, SpanPositionKind.TextOffset, dlg, positionEditable: true, null, "Contact John");
+
+            Assert.Equal((8, 18, "John Smith"), (span.CharacterStart, span.CharacterEnd, span.Text));
+        });
+
+        [Fact]
+        public void Edit_MovedPosition_RecordsTheTextItNowCovers() => OnSta(() =>
+        {
+            const string text = "Contact John Smith.";
+            RedactionSpanEntity span = Span(8, 12, "John", userAdded: true);
+            using var dlg = new SpanEditForm("Edit", SpanPositionKind.TextOffset, span, positionEditable: true, maxOffset: text.Length);
+            SetField(dlg, "_stop", 18);
+
+            ModifyRedactionForm.ApplyEdit(span, SpanPositionKind.TextOffset, dlg, positionEditable: true, null, text);
+
+            Assert.Equal((8, 18, "John Smith"), (span.CharacterStart, span.CharacterEnd, span.Text));
+        });
+
+        // --- Positions edited in 1.4.0 or earlier, which left the old text behind ------------------------
+
+        [Fact]
+        public async Task OldEditedPosition_CanBeConfirmed_ThenReapplies()
+        {
+            const string text = "Contact John Smith.";
+            string input = Write("notes.txt", text);
+            RedactionSpanEntity span = Span(8, 18, "John", userAdded: true);
+            await Assert.ThrowsAsync<StaleRedactionSpansException>(() =>
+                RedactionService.ApplySpansAsync(input, File("v2.txt"), ".txt", highlight: false, new[] { span }));
+
+            var confirmable = ModifyRedactionForm.ConfirmableSpans(text, new[] { span });
+
+            Assert.Contains("Characters 8-18: \"John Smith\"", ModifyRedactionForm.ConfirmSpansMessage(confirmable));
+            Assert.Equal("John", span.Text); // unchanged until the user agrees
+            await RedactionService.ApplySpansAsync(input, File("v2.txt"), ".txt", highlight: false,
+                new[] { Assert.Single(confirmable).Confirmed });
+            Assert.Equal("Contact [R].", System.IO.File.ReadAllText(File("v2.txt")));
+        }
+
+        [Fact]
+        public void ConfirmableSpans_IsEmpty_WhenTheDocumentChangedOrCannotBeRead()
+        {
+            const string text = "Contact John Smith.";
+            RedactionSpanEntity old = Span(8, 18, "John", userAdded: true);
+
+            Assert.Empty(ModifyRedactionForm.ConfirmableSpans(null, new[] { old }));
+            Assert.Empty(ModifyRedactionForm.ConfirmableSpans(text, new[] { Span(8, 18, "Jane Jones", userAdded: true) }));
+            Assert.Empty(ModifyRedactionForm.ConfirmableSpans(text, new[] { Span(8, 18, "John") })); // detected, never edited
+            Assert.Empty(ModifyRedactionForm.ConfirmableSpans(text, new[] { Span(8, 99, "John", userAdded: true) }));
+            Assert.Empty(ModifyRedactionForm.ConfirmableSpans(text, new[] { old, Span(0, 4, "Jane") })); // one is really stale
+        }
+
+        private static List<RedactionSpanEntity> SaveAndLoad(IEnumerable<RedactionSpanEntity> spans)
+        {
+            using var db = new LiteDatabase(new MemoryStream());
+            var repository = new RedactionSpanRepository(db);
+            foreach (RedactionSpanEntity span in spans)
+            {
+                repository.Insert(span);
+            }
+            return repository.GetAll().ToList();
+        }
+
+        private static void SetField(SpanEditForm form, string name, object value)
+        {
+            object control = typeof(SpanEditForm).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(form)!;
+            if (control is NumericUpDown number)
+            {
+                number.Value = Convert.ToDecimal(value);
+            }
+            else
+            {
+                ((Control)control).Text = (string)value;
+            }
+        }
+
+        private static void OnSta(Action body)
+        {
+            ExceptionDispatchInfo? captured = null;
+            var thread = new Thread(() =>
+            {
+                try { body(); }
+                catch (Exception ex) { captured = ExceptionDispatchInfo.Capture(ex); }
+            })
+            { IsBackground = true };
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            thread.Join();
+            captured?.Throw();
         }
 
         // --- Modify Redaction's message --------------------------------------------------------------

@@ -421,21 +421,33 @@ namespace PhilterDesktop
             bool positionEditable = span.UserAdded && !RedactionService.UsesOrdinalSpanAddressing(_selectedVersion!.FileType);
             IReadOnlyList<string>? paragraphs = kind == SpanPositionKind.Paragraph ? SourceParagraphs() : null;
             string? sourceText = kind == SpanPositionKind.TextOffset ? SourceText() : null;
+            if (kind == SpanPositionKind.TextOffset && sourceText is null)
+            {
+                positionEditable = false; // can't record the text a new position covers
+            }
             using var dlg = new SpanEditForm("Edit Redaction", kind, span, positionEditable,
                 maxOffset: sourceText?.Length ?? 0,
                 paragraphLengths: paragraphs?.Select(p => p.Length).ToList());
             if (dlg.ShowDialog(this) == DialogResult.OK)
             {
-                if (positionEditable)
-                {
-                    FromDialog(span, kind, dlg, paragraphs, sourceText);
-                }
-                else
-                {
-                    span.Replacement = dlg.Replacement;
-                }
+                ApplyEdit(span, kind, dlg, positionEditable, paragraphs, sourceText);
                 SaveWorking();
                 RefreshSpanList();
+            }
+        }
+
+        // Applies an edit to the span. A text span whose offsets weren't changed keeps its position and saved
+        // text: taking the text from the source again would hide that the source has changed since.
+        internal static void ApplyEdit(RedactionSpanEntity span, SpanPositionKind kind, SpanEditForm dlg, bool positionEditable,
+            IReadOnlyList<string>? paragraphs, string? sourceText)
+        {
+            if (positionEditable && (kind != SpanPositionKind.TextOffset || dlg.OffsetsChanged))
+            {
+                FromDialog(span, kind, dlg, paragraphs, sourceText);
+            }
+            else
+            {
+                span.Replacement = dlg.Replacement;
             }
         }
 
@@ -586,9 +598,8 @@ namespace PhilterDesktop
             // Lock the form while the re-redaction runs so the user can't edit spans, switch versions,
             // or close mid-write (which would race the async output).
             SetBusy(true);
-            try
-            {
-                await RedactionService.ApplySpansAsync(version.SourcePath, output, version.FileType, version.Highlight, _working, policy,
+            Task ApplyAsync(IReadOnlyList<RedactionSpanEntity> spans) =>
+                RedactionService.ApplySpansAsync(version.SourcePath, output, version.FileType, version.Highlight, spans, policy,
                     wordScrub: _wordScrub,
                     scrubEmailHeaders: _scrubEmailHeaders,
                     removeCommonEmailHeaders: _removeCommonEmailHeaders,
@@ -603,6 +614,32 @@ namespace PhilterDesktop
                     worksheet: version.Worksheet,
                     redactRecurringImages: _redactRecurringImages,
                     pdfOutputQuality: _pdfOutputQuality);
+            try
+            {
+                try
+                {
+                    await ApplyAsync(_working);
+                }
+                catch (StaleRedactionSpansException) when (ConfirmableSpans(SourceText()) is { Count: > 0 } unconfirmed)
+                {
+                    if (MessageBox.Show(ConfirmSpansMessage(unconfirmed), "Modify Redaction", MessageBoxButtons.YesNo,
+                            MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                    {
+                        return;
+                    }
+                    // Checked again with the confirmed text, in case the source changed in the meantime.
+                    List<RedactionSpanEntity> confirmed = _working
+                        .Select(s => unconfirmed.FirstOrDefault(u => u.Span == s).Confirmed ?? s).ToList();
+                    await ApplyAsync(confirmed);
+                    if (!IsReadOnlyVersion)
+                    {
+                        foreach ((RedactionSpanEntity span, RedactionSpanEntity update) in unconfirmed)
+                        {
+                            span.Text = update.Text;
+                        }
+                        SaveWorking(); // so it isn't asked again
+                    }
+                }
             }
             catch (StaleRedactionSpansException stale)
             {
@@ -627,6 +664,45 @@ namespace PhilterDesktop
             // Open the freshly redacted document in the system default application.
             OpenInDefaultApp(output);
         }
+
+        // The plain-text spans whose position the user has to confirm (see NeedsConfirmation), each with a
+        // copy holding the text it covers now. Empty when any other span doesn't line up, since confirming
+        // these wouldn't be enough.
+        private List<(RedactionSpanEntity Span, RedactionSpanEntity Confirmed)> ConfirmableSpans(string? sourceText) =>
+            _selectedVersion?.FileType.ToLowerInvariant() is ".docx" or ".pdf" || RedactionService.UsesOrdinalSpanAddressing(_selectedVersion!.FileType)
+                ? new()
+                : ConfirmableSpans(sourceText, _working);
+
+        internal static List<(RedactionSpanEntity Span, RedactionSpanEntity Confirmed)> ConfirmableSpans(
+            string? sourceText, IReadOnlyList<RedactionSpanEntity> spans)
+        {
+            var result = new List<(RedactionSpanEntity, RedactionSpanEntity)>();
+            if (sourceText is null)
+            {
+                return result;
+            }
+            foreach (RedactionSpanEntity span in TextSpanAnchoring.Unmatched(sourceText, spans))
+            {
+                if (!TextSpanAnchoring.NeedsConfirmation(sourceText, span))
+                {
+                    return new();
+                }
+                RedactionSpanEntity confirmed = Clone(span);
+                confirmed.Text = TextSpanAnchoring.Slice(sourceText, span.CharacterStart, span.CharacterEnd);
+                result.Add((span, confirmed));
+            }
+            return result;
+        }
+
+        // Shows the text each redaction would cover, all of them, since the user is vouching for every one.
+        internal static string ConfirmSpansMessage(IReadOnlyList<(RedactionSpanEntity Span, RedactionSpanEntity Confirmed)> spans) =>
+            "The text saved with these redactions doesn't match their position. This happens when a position was edited in " +
+            "version 1.4.0 or earlier, or when the document has changed since. They will redact:" +
+            Environment.NewLine + Environment.NewLine +
+            string.Join(Environment.NewLine, spans.Select(s =>
+                $"  Characters {s.Confirmed.CharacterStart}-{s.Confirmed.CharacterEnd}: \"{s.Confirmed.Text}\"")) +
+            Environment.NewLine + Environment.NewLine +
+            "Is this the text you want to redact?";
 
         // Explains why nothing was written when saved redactions no longer line up with the source.
         internal static string StaleSpansMessage(StaleRedactionSpansException stale)
