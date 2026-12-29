@@ -356,7 +356,7 @@ namespace PhilterDesktop
                     return;
                 }
 
-                var policy = PolicySerializer.DeserializeFromJson(
+                var policy = PolicyLoader.Load(
                     string.IsNullOrWhiteSpace(policyEntity.Json) ? "{}" : policyEntity.Json);
                 GlobalLists.Apply(policy, _settingsRepository?.GetSettings()); // global lists on top of every policy
 

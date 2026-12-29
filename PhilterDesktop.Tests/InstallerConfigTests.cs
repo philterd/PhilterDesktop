@@ -197,25 +197,107 @@ namespace PhilterDesktop.Tests
             Assert.Contains("= IDYES then", guard);
         }
 
-        // The app's first-run screen is the one place users accept the EULA (per Windows user, per EULA
+        // The app's first-run screen is the one place users accept the EULA (per Windows user, per app
         // version); a setup-wizard license page would be a second, unrecorded acceptance.
         [Fact]
         public void Installer_HasNoLicensePage() =>
             Assert.DoesNotMatch(@"(?m)^\s*LicenseFile\s*=", InnoScript());
 
-        // The app still reads the EULA from the file next to the exe, so the installer must ship it.
+        // The app links the live EULA on philterd.ai, so no copy ships (a copy would go stale between releases).
         [Fact]
-        public void Installer_StillShipsTheEulaFile() =>
-            Assert.Contains(@"Source: ""{#SharedDir}\philterd-eula.txt""; DestDir: ""{app}""", InnoScript());
+        public void Installer_DoesNotShipAnEulaCopy()
+        {
+            string iss = InnoScript();
+            Assert.DoesNotMatch(@"(?m)^Source:.*philterd-eula", iss);
+            Assert.DoesNotContain("philterd-eula.txt\"; Check", iss); // no longer listed in Excludes either
+        }
 
-        private static string InnoScript()
+        // Upgrades remove the stale copy earlier releases installed.
+        [Fact]
+        public void Installer_DeletesTheEulaCopyEarlierReleasesShipped()
+        {
+            string iss = InnoScript();
+            int section = iss.IndexOf("[InstallDelete]", StringComparison.Ordinal);
+            Assert.True(section >= 0);
+            int next = iss.IndexOf("\n[", section + 1, StringComparison.Ordinal);
+            string body = next < 0 ? iss[section..] : iss[section..next];
+            Assert.Contains(@"Type: files; Name: ""{app}\philterd-eula.txt""", body);
+        }
+
+        // The installer build no longer downloads the EULA.
+        [Fact]
+        public void InstallerBuild_DoesNotDownloadTheEula()
+        {
+            string script = BuildScript();
+            Assert.DoesNotMatch(@"(?im)^(?!\s*#).*(Invoke-WebRequest|DownloadFile|curl|Start-BitsTransfer).*eula", script);
+            Assert.DoesNotContain("philterd.ai/philterd-eula", script, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Publish keeps old output and the installer packages the whole publish dir, so the build
+        // removes a copy left by an earlier build and refuses to package one.
+        [Fact]
+        public void InstallerBuild_RemovesAndRejectsALeftoverEulaCopy()
+        {
+            string script = BuildScript();
+            int remove = script.IndexOf("Remove-Item -LiteralPath $staleEula", StringComparison.Ordinal);
+            int publish = script.IndexOf("dotnet publish $proj", StringComparison.Ordinal);
+            int reject = publish < 0 ? -1 : script.IndexOf("if (Test-Path -LiteralPath $staleEula) {", publish, StringComparison.Ordinal);
+            int compile = publish < 0 ? -1 : script.IndexOf("ISCC", publish, StringComparison.OrdinalIgnoreCase);
+            Assert.True(remove >= 0 && publish > remove, "the leftover copy is removed before publishing");
+            Assert.True(reject > publish, "the publish output is checked after publishing");
+            Assert.True(compile < 0 || compile > reject, "the check runs before the installer is compiled");
+            Assert.Contains("throw \"philterd-eula.txt is in the publish output", script);
+            Assert.Contains("Join-Path $publishDir 'philterd-eula.txt'", script);
+        }
+
+        // Nothing in the project copies an EULA into the build output.
+        [Fact]
+        public void Project_DoesNotBundleAnEula()
+        {
+            string root = Path.GetDirectoryName(Path.GetDirectoryName(InnoScriptPath()))!;
+            foreach (string csproj in Directory.GetFiles(root, "*.csproj", SearchOption.AllDirectories))
+            {
+                if (csproj.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") ||
+                    csproj.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+                {
+                    continue;
+                }
+                Assert.DoesNotContain("eula", File.ReadAllText(csproj), StringComparison.OrdinalIgnoreCase);
+            }
+            Assert.Empty(Directory.GetFiles(Path.Combine(root, "PhilterDesktop"), "*eula*.txt", SearchOption.TopDirectoryOnly));
+            Assert.False(File.Exists(Path.Combine(root, "philterd-eula.txt")));
+        }
+
+        // The app never falls back to a local EULA file: the license screen only links the live one.
+        [Fact]
+        public void App_HasNoFallbackEulaFile()
+        {
+            string root = Path.GetDirectoryName(Path.GetDirectoryName(InnoScriptPath()))!;
+            string app = Path.Combine(root, "PhilterDesktop");
+            foreach (string cs in Directory.GetFiles(app, "*.cs", SearchOption.AllDirectories))
+            {
+                if (cs.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") ||
+                    cs.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+                {
+                    continue;
+                }
+                Assert.DoesNotMatch(@"(?i)eula[^""]*\.(txt|rtf|md|html?)""", File.ReadAllText(cs));
+            }
+        }
+
+        private static string BuildScript() =>
+            File.ReadAllText(Path.Combine(Path.GetDirectoryName(InnoScriptPath())!, "build-setup.ps1"));
+
+        private static string InnoScript() => File.ReadAllText(InnoScriptPath());
+
+        private static string InnoScriptPath()
         {
             for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
             {
                 string candidate = Path.Combine(dir.FullName, "Installer", "PhilterDesktop.iss");
                 if (File.Exists(candidate))
                 {
-                    return File.ReadAllText(candidate);
+                    return candidate;
                 }
             }
             throw new FileNotFoundException("Could not locate Installer\\PhilterDesktop.iss from " + AppContext.BaseDirectory);

@@ -34,8 +34,9 @@ namespace PhilterDesktop
         #region Windows Form Designer generated code
 
         /// <summary>
-        /// Layout: a header band (icon, title, subtitle), the license text in framed reading panes, and a
-        /// footer band (the Apache note and the buttons), separated by hairlines.
+        /// Layout: a header band (icon, title, subtitle), the body (the Apache text in a framed reading pane,
+        /// then the EULA's name and a link to it on philterd.ai), and a footer band (the Apache note and the
+        /// buttons), separated by hairlines.
         /// </summary>
         private void InitializeComponent()
         {
@@ -51,9 +52,8 @@ namespace PhilterDesktop
             _licenseInner = new Panel();
             _licenseBody = new TextBox();
             _eulaHeading = new Label();
-            _eulaFrame = new Panel();
-            _eulaInner = new Panel();
-            _eulaBody = new TextBox();
+            _eulaIntro = new Label();
+            _eulaLink = new LinkLabel();
             _footerDivider = new Panel();
             _footer = new TableLayoutPanel();
             _apacheLink = new LinkLabel();
@@ -66,8 +66,6 @@ namespace PhilterDesktop
             _body.SuspendLayout();
             _licenseFrame.SuspendLayout();
             _licenseInner.SuspendLayout();
-            _eulaFrame.SuspendLayout();
-            _eulaInner.SuspendLayout();
             _footer.SuspendLayout();
             _buttons.SuspendLayout();
             SuspendLayout();
@@ -148,15 +146,17 @@ namespace PhilterDesktop
             _body.Margin = new Padding(0);
             _body.Name = "_body";
             _body.Padding = new Padding(20, 16, 20, 16);
-            _body.RowCount = 4;
+            _body.RowCount = 5;
             _body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            _body.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+            _body.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             _body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            _body.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+            _body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            _body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             _body.Controls.Add(_licenseHeading, 0, 0);
             _body.Controls.Add(_licenseFrame, 0, 1);
             _body.Controls.Add(_eulaHeading, 0, 2);
-            _body.Controls.Add(_eulaFrame, 0, 3);
+            _body.Controls.Add(_eulaIntro, 0, 3);
+            _body.Controls.Add(_eulaLink, 0, 4);
             //
             // _licenseHeading
             //
@@ -200,31 +200,22 @@ namespace PhilterDesktop
             _eulaHeading.Name = "_eulaHeading";
             _eulaHeading.Text = "Philterd Commercial License Agreement";
             //
-            // _eulaFrame
+            // _eulaIntro: wraps to the column width (AutoSize + Dock.Fill in a table cell)
             //
-            _eulaFrame.Controls.Add(_eulaInner);
-            _eulaFrame.Dock = DockStyle.Fill;
-            _eulaFrame.Margin = new Padding(0);
-            _eulaFrame.Name = "_eulaFrame";
-            _eulaFrame.Padding = new Padding(1);
+            _eulaIntro.AutoSize = true;
+            _eulaIntro.Dock = DockStyle.Fill;
+            _eulaIntro.Margin = new Padding(0, 0, 0, 8);
+            _eulaIntro.Name = "_eulaIntro";
             //
-            // _eulaInner
+            // _eulaLink
             //
-            _eulaInner.Controls.Add(_eulaBody);
-            _eulaInner.Dock = DockStyle.Fill;
-            _eulaInner.Name = "_eulaInner";
-            _eulaInner.Padding = new Padding(14, 12, 4, 12);
-            //
-            // _eulaBody
-            //
-            _eulaBody.BorderStyle = BorderStyle.None;
-            _eulaBody.Dock = DockStyle.Fill;
-            _eulaBody.Multiline = true;
-            _eulaBody.Name = "_eulaBody";
-            _eulaBody.ReadOnly = true;
-            _eulaBody.ScrollBars = ScrollBars.Vertical;
-            _eulaBody.TabIndex = 2;
-            _eulaBody.TabStop = false;
+            _eulaLink.AutoSize = true;
+            _eulaLink.Dock = DockStyle.Fill;
+            _eulaLink.Margin = new Padding(0);
+            _eulaLink.Name = "_eulaLink";
+            _eulaLink.TabIndex = 2;
+            _eulaLink.TabStop = true;
+            _eulaLink.LinkClicked += EulaLink_LinkClicked;
             //
             // _footerDivider
             //
@@ -309,9 +300,6 @@ namespace PhilterDesktop
             _buttons.ResumeLayout(false);
             _footer.ResumeLayout(false);
             _footer.PerformLayout();
-            _eulaInner.ResumeLayout(false);
-            _eulaInner.PerformLayout();
-            _eulaFrame.ResumeLayout(false);
             _licenseInner.ResumeLayout(false);
             _licenseInner.PerformLayout();
             _licenseFrame.ResumeLayout(false);
@@ -339,9 +327,8 @@ namespace PhilterDesktop
         private Panel _licenseInner;
         private TextBox _licenseBody;
         private Label _eulaHeading;
-        private Panel _eulaFrame;
-        private Panel _eulaInner;
-        private TextBox _eulaBody;
+        private Label _eulaIntro;
+        private LinkLabel _eulaLink;
         private Panel _footerDivider;
         private TableLayoutPanel _footer;
         private LinkLabel _apacheLink;

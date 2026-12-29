@@ -213,7 +213,6 @@ namespace PhilterDesktop.Tests
                 {
                     City = new Phileas.Policy.Filters.City(),
                     State = new Phileas.Policy.Filters.State(),
-                    StateAbbreviation = new Phileas.Policy.Filters.StateAbbreviation(),
                     CustomIdentifiers = new List<Phileas.Policy.Filters.Identifier> { new() { Classification = "case-number", Pattern = @"CASE-\d+" } }
                 }
             };
@@ -228,7 +227,6 @@ namespace PhilterDesktop.Tests
 
             Assert.Equal("City", shown["Boston"]);
             Assert.Equal("State", shown["Massachusetts"]);
-            Assert.Equal("State Abbreviation", shown["MA"]);
             Assert.Equal("Case Number", shown["CASE-123"]);
         }
 

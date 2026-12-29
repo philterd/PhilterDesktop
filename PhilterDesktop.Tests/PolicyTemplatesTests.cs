@@ -74,6 +74,26 @@ namespace PhilterDesktop.Tests
         }
 
         [Fact]
+        public void LegalCourtFilingTemplate_RedactsTaxpayerIdentificationNumbers()
+        {
+            var template = PolicyTemplates.All.First(t => t.Id == "legal-court-filing");
+            Assert.Contains("taxpayer identification numbers", template.Description);
+
+            var policy = PolicySerializer.DeserializeFromJson(template.BuildJson());
+            Assert.NotNull(policy.Identifiers.Ein);
+            Assert.NotNull(policy.Identifiers.Itin);
+            PhEyeModel.Prepare(policy); // strips PhEye in the test env (no model), like the real flow
+
+            const string sample =
+                "SSN 123-45-6789, EIN 12-3456789, and ITIN 912-70-1234 on file.";
+            var result = new FilterService().Filter(policy, "ctx", 0, sample);
+
+            Assert.DoesNotContain("123-45-6789", result.FilteredText);
+            Assert.DoesNotContain("12-3456789", result.FilteredText);
+            Assert.DoesNotContain("912-70-1234", result.FilteredText);
+        }
+
+        [Fact]
         public void Disclaimer_IsPresent()
         {
             Assert.Contains("starting points", PolicyTemplates.Disclaimer);

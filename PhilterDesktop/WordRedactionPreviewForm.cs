@@ -173,7 +173,7 @@ namespace PhilterDesktop
         private Func<string, TextFilterResult> BuildFilter()
         {
             PolicyEntity? entity = _policies.FindByName(_policyCombo.Text);
-            PhileasPolicy policy = PolicySerializer.DeserializeFromJson(
+            PhileasPolicy policy = PolicyLoader.Load(
                 string.IsNullOrWhiteSpace(entity?.Json) ? "{}" : entity!.Json);
             GlobalLists.Apply(policy, _settings); // global always-redact/ignore on top of every policy
             PhEyeModel.Prepare(policy);

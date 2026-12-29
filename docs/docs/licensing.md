@@ -23,9 +23,9 @@ explains how the **free and open-source software** and the **paid official produ
 
 !!! info "Reading the license agreement in the app"
     You can read the licenses at any time from inside Philter Desktop: go to **Help → About** and click
-    **View licenses**. It shows both the
-    [Philterd Commercial License Agreement](https://philterd.ai/philterd-eula) (the EULA) and the
-    Apache License 2.0 for the open-source code, and works offline. The same About box has **Third-party
+    **View licenses**. It shows the Apache License 2.0 for the open-source code (this works offline) and
+    a link to the [Philterd Commercial License Agreement](https://philterd.ai/philterd-eula) (the EULA),
+    which opens the current agreement on philterd.ai in your web browser. The same About box has **Third-party
     notices** and **Third-party licenses** links: the first lists the open-source components Philter
     Desktop includes, and the second has the full text of each one's license. The installation folder
     also contains `LICENSE.txt`, `NOTICE.txt`, and `THIRD-PARTY-LICENSES.txt`.
@@ -55,10 +55,12 @@ For example:
 | An employee redacting files for their job on a personal laptop | Yes |
 
 The full definitions are in section 4.6 of the
-[Philterd Commercial License Agreement](https://philterd.ai/philterd-eula). The agreement has a
-version number at the top. When a new version of Philter Desktop comes with a newer agreement, Philter
-Desktop shows it once the first time you open the new version, so you can review and accept the updated
-terms. The subscription permits work use and includes:
+[Philterd Commercial License Agreement](https://philterd.ai/philterd-eula). Philter Desktop
+links to the agreement on philterd.ai rather than including a copy, so the link always opens the
+current terms. The first time you open each new version of Philter Desktop, it asks you to accept the
+agreement again. It also asks again when Philterd publishes a new version of the agreement, which it
+learns from the update check (see *Network use* below); with automatic update checks turned off, it
+asks only when you open a new version of Philter Desktop. The subscription permits work use and includes:
 
 - **Support**: a direct line to the people who build Philter Desktop, for setup, policy, or workflow
   questions. Email **[support@philterd.ai](mailto:support@philterd.ai)**.
@@ -96,6 +98,52 @@ file…** in the same window.
 A license covers the number of people you bought it for. Philter Desktop doesn't count or enforce seats;
 please enter it only on computers used by people your purchase covers.
 
+### Licensing many computers at once
+
+To license Philter Desktop for everyone on a computer without entering it per user (for example, when
+deploying a multi-seat work license to many PCs), place the license file from
+**[account.philterd.ai](https://account.philterd.ai)** at:
+
+```
+%ProgramData%\Philterd\PhilterDesktop\license.txt
+```
+
+Each Windows user's copy of Philter Desktop imports it the next time it starts, before the
+personal-or-work screen would appear, so they never see that screen. From then on it behaves like a
+license entered by hand, including the monthly check. A few details:
+
+- **A different location.** To keep the file elsewhere, such as a network share, set this machine
+  policy value to its path. Environment variables such as `%SystemDrive%` are expanded. The same value
+  under `HKEY_CURRENT_USER` is ignored.
+
+    ```
+    HKEY_LOCAL_MACHINE\SOFTWARE\Policies\PhilterDesktop
+        LicenseFile  (String) = \\server\share\philter-license.txt
+    ```
+
+- **Each file is imported once per user.** If a license from the file is later removed (for example,
+  it was refunded and the monthly check removes it), the same file isn't imported again. To roll out a
+  renewal, replace the file with the new one; a different file is imported.
+- **A user's own license is kept** if it runs at least as long as the file's. One that ends sooner is
+  replaced, and if a kept license is later removed, the file's license takes over.
+- **Problems never stop Philter Desktop from starting.** A missing, empty, invalid, or expired file is
+  skipped silently, and an unreachable network path is given up on after a few seconds. If no file
+  could be read at startup (for example, Philter Desktop started at sign-in before the network share
+  was reachable), it looks again before showing the personal-or-work screen. With logging turned on,
+  the log records what happened to the file.
+
+**From the installer.** Add `/LICENSEFILE="C:\path\license.txt"` to the setup command to copy the file
+to the default location, for both per-user and `/ALLUSERS` installs. If the file isn't there, setup
+stops without installing, writes the reason to its `/LOG`, and exits with a non-zero code. Uninstalling
+removes the copy it placed.
+
+```
+PhilterDesktop-Setup-<version>.exe /VERYSILENT /SUPPRESSMSGBOXES /ALLUSERS /LICENSEFILE="C:\Deploy\license.txt"
+```
+
+As with a license entered by hand, seats aren't counted or enforced: deploy the file only to computers
+used by people your purchase covers.
+
 ## A note for IT departments
 
 Philter Desktop runs entirely on the user's machine and stores its data locally (encrypted; see
@@ -109,7 +157,8 @@ deployment or support questions, contact Philterd through **[philterd.ai](https:
 **Network use.** Philter Desktop makes two kinds of network request, both over HTTPS. The first is an
 update check: when its window first opens, about once a day while it runs in the background, and from
 **Help → Check for Updates…**. The check is an HTTPS download of
-`https://philterd.ai/philterdesktop.json`, a small file listing the latest version. The request's
+`https://philterd.ai/philterdesktop.json`, a small file listing the latest version of Philter Desktop
+and of the license agreement. The request's
 User-Agent header is `PhilterDesktop/<version>` (for example, `PhilterDesktop/1.4.0`), which
 philterd.ai's web server logs, along with the computer's IP address, so Philterd can count the versions
 in use. These logs are deleted after about 90 days. No documents, identifiers, or other usage data are
@@ -134,7 +183,8 @@ file), and the `DisableAutoUpdateCheck` policy doesn't turn it off. A computer t
 can still be licensed with a license file; the monthly check then simply never happens.
 
 **License acceptance.** Each Windows user accepts the license agreement the first time they open
-Philter Desktop, and again once for each new version. The setup program does not
+Philter Desktop, again once for each new version, and again when Philterd publishes a new version of
+the agreement. The setup program does not
 ask for acceptance, so silent and managed installs need no extra steps.
 
 ## Important reminder about redacted documents

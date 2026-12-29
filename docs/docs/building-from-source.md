@@ -106,14 +106,6 @@ PDF's pages are images with no text to re-scan, so PDF is reported as `NOT CHECK
 (It still fails if the redacted PDF does contain readable PII, which would mean text leaked into the
 output.) Check a redacted PDF by hand.
 
-A separate check confirms that the license agreement bundled with the installer still matches the
-live copy published at `https://philterd.ai/philterd-eula.txt` (this one needs a network
-connection, and exits `0` on a match):
-
-```
-PhilterDesktop.exe --smoketest
-```
-
 Before publishing a release, work through the manual checklist in
 [`RELEASE_TESTING.md`](https://github.com/philterd/PhilterDesktop/blob/main/RELEASE_TESTING.md),
 which covers installing on a clean Windows machine and smoke-testing the application.

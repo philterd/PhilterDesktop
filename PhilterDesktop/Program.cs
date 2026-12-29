@@ -37,13 +37,6 @@ namespace PhilterDesktop
                 return SelfTest.Run();
             }
 
-            // Release check: confirm the bundled EULA still matches the live copy on philterd.ai (network
-            // required), then exit — catches a build that shipped a stale agreement.
-            if (args.Any(a => a.Equals("--smoketest", StringComparison.OrdinalIgnoreCase) || a.Equals("/smoketest", StringComparison.OrdinalIgnoreCase)))
-            {
-                return EulaSmokeTest.Run();
-            }
-
             // Explorer right-click menu: show the "Redact with Philter Desktop" dialog (pick policy +
             // context, then queue the files). Coalesces a multi-file selection into one instance.
             if (options.ShellInvoked && options.Files.Count > 0)

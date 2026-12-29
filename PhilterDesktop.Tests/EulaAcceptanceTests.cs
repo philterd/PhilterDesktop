@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using System.Globalization;
 using System.Reflection;
 using Xunit;
 
@@ -21,7 +22,7 @@ namespace PhilterDesktop.Tests
 {
     /// <summary>
     /// First-run EULA acceptance: agreeing is persisted with the app version, so every new release asks once
-    /// (the EULA's own version is recorded too).
+    /// (the time of acceptance is recorded too).
     /// The previous opt-out "Don't show this again" checkbox is gone — leaving it unchecked used to
     /// re-prompt on every launch. Tests use an in-memory acceptance store so the real per-user
     /// registry is never touched.
@@ -38,7 +39,7 @@ namespace PhilterDesktop.Tests
             public void SetValue(string key, string value) => _values[key] = value;
         }
 
-        private static readonly Version V2 = new(2, 0);
+        private static readonly DateTime Noon = new(2026, 12, 20, 12, 0, 0, DateTimeKind.Utc);
 
         private static void WithStore(Action<InMemoryStore> test)
         {
@@ -73,7 +74,7 @@ namespace PhilterDesktop.Tests
         [Fact]
         public void AlreadyAccepted_DoesNotShowOnLaunch() => WithStore(store =>
         {
-            LicenseForm.RememberAccepted(); // the bundled EULA, with its version
+            LicenseForm.RememberAccepted();
             Assert.False(LicenseForm.ShouldShow());
         });
 
@@ -123,7 +124,7 @@ namespace PhilterDesktop.Tests
         public void AcceptingAtAVersion_StopsAskingAtThatVersion() => WithStore(store =>
         {
             Assert.True(LicenseForm.ShouldShow(App140));
-            LicenseForm.RememberAccepted(App140, V2);
+            LicenseForm.RememberAccepted(App140, Noon);
             Assert.False(LicenseForm.ShouldShow(App140));
         });
 
@@ -133,7 +134,7 @@ namespace PhilterDesktop.Tests
         [InlineData("2.0.0")]
         public void EveryNewVersion_AsksAgain_EvenWithTheSameLicense(string next) => WithStore(store =>
         {
-            LicenseForm.RememberAccepted(App140, V2);
+            LicenseForm.RememberAccepted(App140, Noon);
             Assert.True(LicenseForm.ShouldShow(Version.Parse(next)));
         });
 
@@ -141,7 +142,7 @@ namespace PhilterDesktop.Tests
         public void AnOlderVersion_AsksAgainToo() => WithStore(store =>
         {
             // Reinstalling an older release is a different version: it asks rather than assuming.
-            LicenseForm.RememberAccepted(App140, V2);
+            LicenseForm.RememberAccepted(App140, Noon);
             Assert.True(LicenseForm.ShouldShow(new Version(1, 3, 1)));
         });
 
@@ -150,19 +151,20 @@ namespace PhilterDesktop.Tests
         [InlineData("1.4.0.0")]
         public void TheSameVersion_SpelledDifferently_DoesNotAsk(string same) => WithStore(store =>
         {
-            LicenseForm.RememberAccepted(App140, V2);
+            LicenseForm.RememberAccepted(App140, Noon);
             Assert.False(LicenseForm.ShouldShow(Version.Parse(same)));
         });
 
-        // Acceptances from releases that didn't record a version (up to 1.3.x) ask once on upgrading.
+        // Acceptances from releases that didn't record a version (up to 1.3.x) ask once on upgrading,
+        // even when they recorded the EULA's own version (as releases that bundled the EULA did).
         [Fact]
         public void AnAcceptanceWithNoAppVersion_AsksOnce() => WithStore(store =>
         {
             store.RememberAccepted(Acknowledgements.LicenseKey);
-            store.SetValue(Acknowledgements.LicenseVersionKey, "2.0");
+            store.SetValue("EulaAcceptedVersion", "2.0");
             Assert.True(LicenseForm.ShouldShow(App140));
 
-            LicenseForm.RememberAccepted(App140, V2);
+            LicenseForm.RememberAccepted(App140, Noon);
             Assert.False(LicenseForm.ShouldShow(App140));
         });
 
@@ -183,21 +185,60 @@ namespace PhilterDesktop.Tests
         });
 
         [Fact]
-        public void Accepting_RecordsTheAppVersion_AndTheLicenseVersion() => WithStore(store =>
+        public void Accepting_RecordsTheAppVersion_AndTheTime() => WithStore(store =>
         {
-            LicenseForm.RememberAccepted(new Version(1, 4, 0, 7), new Version(2, 1));
+            LicenseForm.RememberAccepted(new Version(1, 4, 0, 7), Noon);
             Assert.True(store.HasAccepted(Acknowledgements.LicenseKey));
             Assert.Equal("1.4.0", store.GetValue(Acknowledgements.LicenseAppVersionKey));
             Assert.Equal(new Version(1, 4, 0), LicenseForm.AcceptedAppVersion());
-            Assert.Equal("2.1", store.GetValue(Acknowledgements.LicenseVersionKey)); // kept as a record
+            Assert.Equal("2026-12-20T12:00:00.0000000Z", store.GetValue(Acknowledgements.LicenseTimeKey));
+        });
+
+        // A local time is stored as UTC, so the record means the same thing on any machine.
+        [Fact]
+        public void Accepting_StoresTheTimeAsUtc() => WithStore(store =>
+        {
+            DateTime local = new DateTime(2026, 12, 20, 7, 30, 0, DateTimeKind.Local);
+            LicenseForm.RememberAccepted(App140, local);
+            DateTime stored = DateTime.Parse(store.GetValue(Acknowledgements.LicenseTimeKey)!, CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind);
+            Assert.Equal(DateTimeKind.Utc, stored.Kind);
+            Assert.Equal(local.ToUniversalTime(), stored);
+        });
+
+        // Accepting again (the next release) replaces the time with the newer one.
+        [Fact]
+        public void AcceptingAgain_UpdatesTheTime() => WithStore(store =>
+        {
+            LicenseForm.RememberAccepted(App140, Noon);
+            LicenseForm.RememberAccepted(new Version(1, 5, 0), Noon.AddDays(30));
+            Assert.Equal("2027-01-19T12:00:00.0000000Z", store.GetValue(Acknowledgements.LicenseTimeKey));
+            Assert.Equal(new Version(1, 5, 0), LicenseForm.AcceptedAppVersion());
+        });
+
+        // The time is only a record: its absence or corruption never decides whether to ask.
+        [Theory]
+        [InlineData(null)]
+        [InlineData("garbage")]
+        public void TheTime_DoesNotDecideWhetherToAsk(string? time) => WithStore(store =>
+        {
+            store.RememberAccepted(Acknowledgements.LicenseKey);
+            store.SetValue(Acknowledgements.LicenseAppVersionKey, "1.4.0");
+            if (time is not null)
+            {
+                store.SetValue(Acknowledgements.LicenseTimeKey, time);
+            }
+            Assert.False(LicenseForm.ShouldShow(App140));
         });
 
         [Fact]
-        public void AnUnversionedLicense_StillRecordsTheAppVersion() => WithStore(store =>
+        public void TheRunningApp_RecordsTheCurrentTime() => WithStore(store =>
         {
-            LicenseForm.RememberAccepted(App140, null);
-            Assert.Null(store.GetValue(Acknowledgements.LicenseVersionKey));
-            Assert.False(LicenseForm.ShouldShow(App140));
+            DateTime before = DateTime.UtcNow.AddSeconds(-1);
+            LicenseForm.RememberAccepted();
+            DateTime stored = DateTime.Parse(store.GetValue(Acknowledgements.LicenseTimeKey)!, CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind);
+            Assert.InRange(stored, before, DateTime.UtcNow.AddSeconds(1));
         });
 
         [Fact]
@@ -220,38 +261,9 @@ namespace PhilterDesktop.Tests
         [Fact]
         public void LicenseKeys_AreDistinct()
         {
-            string[] keys = { Acknowledgements.LicenseKey, Acknowledgements.LicenseVersionKey,
+            string[] keys = { Acknowledgements.LicenseKey, Acknowledgements.LicenseTimeKey,
                               Acknowledgements.LicenseAppVersionKey, Acknowledgements.RedactionNoticeKey };
             Assert.Equal(keys.Length, keys.Distinct().Count());
-        }
-
-        // The EULA copied next to the binaries must declare a version, or upgrades can't re-prompt.
-        [SkippableFact]
-        public void BundledEula_DeclaresAVersion()
-        {
-            Skip.If(BundledEula.ReadText() is null, "EULA file not copied next to the test binaries");
-            Assert.NotNull(BundledEula.Version());
-        }
-
-        // The checked-in snapshot is the fallback the installer ships; it must declare a version too.
-        [Fact]
-        public void CheckedInEulaSnapshot_DeclaresAVersion()
-        {
-            string path = RepoFile("PhilterDesktop", "Resources", "philterd-eula.txt");
-            Assert.NotNull(EulaVersion.Parse(File.ReadAllText(path)));
-        }
-
-        private static string RepoFile(params string[] parts)
-        {
-            for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-            {
-                string candidate = Path.Combine(new[] { dir.FullName }.Concat(parts).ToArray());
-                if (File.Exists(candidate))
-                {
-                    return candidate;
-                }
-            }
-            throw new FileNotFoundException("Could not locate " + Path.Combine(parts));
         }
 
         // The default (production) store is the registry-backed one.

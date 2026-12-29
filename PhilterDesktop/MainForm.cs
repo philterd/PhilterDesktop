@@ -52,6 +52,8 @@ namespace PhilterDesktop
         private DateTime? _lastUpdateCheckUtc; // last successful check this run
         private bool _updateCheckRunning;
         private bool _licenseRefreshRunning;
+        private MachineLicenseImport? _machineLicenseResult;
+        private DateTime _machineLicenseTriedUtc;
         private bool _windowShownOnce;
         private bool _usageScreenOpen;
         private DateTime? _usageChosenUtc; // when a choice was last made on the usage screen in this run
@@ -1131,6 +1133,9 @@ namespace PhilterDesktop
             // single-instance and is the only processor of the queue, so this can't disturb live work.
             RecoverInterruptedQueueItems();
 
+            // Before the window is shown, so a deployed license keeps the usage screen away.
+            ImportMachineLicenseFile();
+
             redactionQueueTimer.Start();
             AdjustColumns();
             LoadRedactionQueue();
@@ -1184,7 +1189,8 @@ namespace PhilterDesktop
                             Logger.LogInfo($"Update check skipped: couldn't reach philterd.ai ({ex.GetType().Name}: {ex.Message})");
                         }
                     },
-                    onReached: () => _lastUpdateCheckUtc = DateTime.UtcNow);
+                    onReached: () => _lastUpdateCheckUtc = DateTime.UtcNow,
+                    onManifest: m => RecordPublishedTerms(m, askWhenFree: true));
                 if (manifest is not null && !IsDisposed)
                 {
                     _pendingUpdate = manifest;
@@ -1263,6 +1269,44 @@ namespace PhilterDesktop
             {
                 BeginInvoke(ShowPendingUpdate);
             }
+            if (_termsChangePending)
+            {
+                BeginInvoke(AskAboutChangedTerms);
+            }
+        }
+
+        // Set when an update check finds a newer license agreement than the one accepted.
+        private bool _termsChangePending;
+
+        // Records the agreement version the manifest announces. A newer one is asked about once the window is
+        // free (from the tray, opening the window asks; a later launch asks too).
+        private void RecordPublishedTerms(UpdateChecker.UpdateManifest manifest, bool askWhenFree)
+        {
+            if (!EulaTerms.RecordPublished(manifest.EulaVersion) || !IsInteractiveGui || IsDisposed)
+            {
+                return;
+            }
+            _termsChangePending = true;
+            if (askWhenFree && IsHandleCreated)
+            {
+                BeginInvoke(AskAboutChangedTerms);
+            }
+        }
+
+        // Shows the license screen over the open window when nothing else is in front. Disagreeing exits.
+        private void AskAboutChangedTerms()
+        {
+            if (!_termsChangePending || IsDisposed || !Visible || WindowState == FormWindowState.Minimized)
+            {
+                return;
+            }
+            Form? active = ActiveForm;
+            if (active is not null && active != this)
+            {
+                return;
+            }
+            _termsChangePending = false;
+            EnsureLicenseAccepted();
         }
 
         // Shows the "update available" dialog and records the version so it isn't announced again.
@@ -1492,6 +1536,13 @@ namespace PhilterDesktop
                 return;
             }
             bool licensed = CurrentWorkLicense() is not null;
+            // About to show the screen: look again for a deployed license missed at start (e.g. at sign-in).
+            if (!licensed && UsageChoice.ShouldOfferOnOpen(false, _usageChosenUtc, DateTime.UtcNow) &&
+                MachineLicenseFile.ShouldRetry(_machineLicenseResult, _machineLicenseTriedUtc, DateTime.UtcNow))
+            {
+                ImportMachineLicenseFile();
+                licensed = CurrentWorkLicense() is not null;
+            }
             if (!UsageChoice.ShouldOfferOnOpen(licensed, _usageChosenUtc, DateTime.UtcNow))
             {
                 ShowPendingUpdate();
@@ -2110,6 +2161,7 @@ namespace PhilterDesktop
             {
                 MessageBox.Show(this, checkFailedMessage, "Check for Updates",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                AskAboutChangedTermsAfterCheck(manifest);
                 return;
             }
 
@@ -2133,6 +2185,17 @@ namespace PhilterDesktop
                 MessageBox.Show(this,
                     $"The latest published version is {manifest.Version}.\nYour installed version is {current.ToString(3)}.",
                     "Check for Updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            AskAboutChangedTermsAfterCheck(manifest);
+        }
+
+        // After the check's own messages, so the license screen doesn't open over them.
+        private void AskAboutChangedTermsAfterCheck(UpdateChecker.UpdateManifest? manifest)
+        {
+            if (manifest is not null)
+            {
+                RecordPublishedTerms(manifest, askWhenFree: false);
+                AskAboutChangedTerms();
             }
         }
 
@@ -2164,6 +2227,37 @@ namespace PhilterDesktop
             catch
             {
                 return null;
+            }
+        }
+
+        // Imports the administrator's machine-wide license file for this user, if there is one. At start,
+        // and again before the usage screen if nothing was found then.
+        private void ImportMachineLicenseFile()
+        {
+            if (!IsInteractiveGui)
+            {
+                return;
+            }
+            string path = MachineLicenseFile.DefaultPath;
+            _machineLicenseTriedUtc = DateTime.UtcNow;
+            _machineLicenseResult = null;
+            try
+            {
+                path = MachineLicenseFile.ResolvePath(MachineLicenseFile.ReadPolicyValue(), path);
+                MachineLicenseImport result = MachineLicenseFile.ImportAtStartup(
+                    _workLicense, path, MachineLicenseFile.ReadTimeout, DateTime.UtcNow);
+                _machineLicenseResult = result;
+                if (_loggingEnabled && MachineLicenseFile.ShouldLog(result))
+                {
+                    Logger.LogInfo($"Machine license file {path}: {result}");
+                }
+            }
+            catch (Exception ex)
+            {
+                if (_loggingEnabled)
+                {
+                    Logger.LogError($"Machine license file {path} import failed", ex);
+                }
             }
         }
 
@@ -3013,7 +3107,7 @@ namespace PhilterDesktop
             else
             {
                 PolicyEntity? policyEntity = _policyRepository.FindByName(latest.Policy);
-                policy = PolicySerializer.DeserializeFromJson(
+                policy = PolicyLoader.Load(
                     string.IsNullOrWhiteSpace(policyEntity?.Json) ? "{}" : policyEntity!.Json);
             }
             GlobalLists.Apply(policy, _settingsRepository.GetSettings());

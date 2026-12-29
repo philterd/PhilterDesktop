@@ -43,6 +43,10 @@ namespace PhilterDesktop
             // dialog always links to the public download page (see UpdateAvailableForm).
             [JsonPropertyName("downloadUrl")]
             public string? DownloadUrl { get; set; }
+
+            /// <summary>The current EULA's version (e.g. "2.1"); a newer one asks users to accept it again.</summary>
+            [JsonPropertyName("eulaVersion")]
+            public string? EulaVersion { get; set; }
         }
 
         /// <summary>
@@ -108,7 +112,8 @@ namespace PhilterDesktop
             Version current,
             CancellationToken cancellationToken = default,
             Action<Exception>? onFailure = null,
-            Action? onReached = null)
+            Action? onReached = null,
+            Action<UpdateManifest>? onManifest = null)
         {
             if (!UpdatePreferences.IsAutoCheckOn(prefs))
             {
@@ -125,6 +130,11 @@ namespace PhilterDesktop
                 // Offline, blocked, timed out, or an unexpected response: say nothing to the user.
                 try { onFailure?.Invoke(ex); } catch { /* reporting must not break the check */ }
                 return null;
+            }
+
+            if (manifest is not null)
+            {
+                try { onManifest?.Invoke(manifest); } catch { /* e.g. recording the EULA version must not break the check */ }
             }
 
             if (manifest is null || string.IsNullOrWhiteSpace(manifest.Version))

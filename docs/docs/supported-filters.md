@@ -56,7 +56,6 @@ Where a person is or lives.
 - **City**
 - **County**
 - **State**: the full state name (e.g., *California*).
-- **State Abbreviation**: the two-letter form (e.g., *CA*).
 - **Zip Code**
 - **Street Address**: a US-style street address — a house number plus street name and a common street
   type (*St*, *Ave*, *Blvd*, *Loop*, *Crossing*, ...), including directionals, an apartment/suite/unit,
@@ -89,7 +88,7 @@ Official numbers that single out a specific person or thing.
   checksum match, so a mistyped number isn't caught. An option skips numbers starting with 0 or 8,
   which aren't issued to people (off by default).
 - **Driver's License**: a driver's license number.
-- **Passport Number**
+- **Passport Number**: nine-digit numbers, or other formats that follow a word such as *Passport*.
 - **VIN (Vehicle Identification Number)**: the unique number identifying a specific vehicle.
 - **Tracking Number**: a shipment/package tracking number.
 
@@ -106,6 +105,12 @@ produced in discovery.
 
 - **Hospital**: the name of a hospital or medical facility, common in personal-injury and
   medical-records work.
+- **Medical Record Number**: a number that follows a label such as *MRN*.
+- **Health Plan Member Id**: an ID that follows a label such as *Member ID*.
+- **MBI (Medicare Beneficiary Identifier)**: e.g., *1EG4-TE5-MK73*.
+- **NPI (National Provider Identifier)**: ten digits ending in a valid check digit, e.g., *1234567893*.
+- **DEA Number**: a DEA registration number ending in a valid check digit, e.g., *AB1234563*.
+- **Device Identifier**: a medical device UDI, or a serial number that follows a label such as *S/N*.
 
 ## Other
 

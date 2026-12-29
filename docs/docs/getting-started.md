@@ -125,6 +125,9 @@ A few more options you can add if you need them:
   silently).
 - **`/LOG="C:\Some\Folder\install.log"`** writes a record of what the installer did, which is the
   first thing to look at if a silent install did not produce what you expected.
+- **`/LICENSEFILE="C:\Some\Folder\license.txt"`** licenses Philter Desktop for work use for everyone
+  on the PC, so nobody has to enter the license themselves. See
+  [Licensing many computers at once](licensing.md#licensing-many-computers-at-once).
 - **`/NORESTART`** stops the PC from restarting on its own. A silent install restarts Windows
   automatically in the rare case that installing the Visual C++ Runtime needs it; with this option,
   restart when convenient instead (redacting with name detection may fail until you do).
@@ -140,11 +143,13 @@ the question (see
 
 ## Your first time opening the program
 
-The very first time you run Philter Desktop, it shows a **license** screen with the **Philterd
-Commercial License Agreement** (the license for the official build), and a link to the **Apache License
-2.0** that covers the open-source code. Read it and click **I Agree** to continue (or **I Disagree** to
-close the program). Each new version of Philter Desktop shows this screen once more, the first time you
-open it after updating, so you always know the terms the version you're using comes with.
+The very first time you run Philter Desktop, it shows a **license** screen with a link to the
+**Philterd Commercial License Agreement** (the license for the official build), which opens the current
+agreement on philterd.ai in your web browser, and a link to the **Apache License 2.0** that covers the
+open-source code. Open the agreement and read it; **I Agree** becomes available once you've clicked
+the link. Click **I Agree** to continue (or **I Disagree** to close the program). Each new version of
+Philter Desktop shows this screen once more, the first time you open it after updating. It also shows
+it again, saying the agreement has changed, when Philterd publishes a new version of the agreement.
 
 Then, when you start Philter Desktop and its window opens, a short screen covers two things. If
 Philter Desktop keeps running in the system tray (for example, watching folders), it appears the first

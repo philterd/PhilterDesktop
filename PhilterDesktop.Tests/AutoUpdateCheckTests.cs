@@ -181,14 +181,15 @@ namespace PhilterDesktop.Tests
 
         // --- The manifest -----------------------------------------------------
 
-        // The published manifest is just the version and release date; anything else in it is ignored.
+        // The manifest's version, release date and EULA version are read; anything else in it is ignored.
         [Fact]
         public void Manifest_Parses_AndIgnoresUnknownFields()
         {
-            const string json = "{ \"version\": \"1.3.1\", \"releaseDate\": \"2026-11-12\", \"eulaVersion\": \"2.0\" }";
+            const string json = "{ \"version\": \"1.3.1\", \"releaseDate\": \"2026-11-12\", \"eulaVersion\": \"2.0\", \"sha256\": \"ab\" }";
             var m = System.Text.Json.JsonSerializer.Deserialize<UpdateChecker.UpdateManifest>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
             Assert.Equal("1.3.1", m!.Version);
             Assert.Equal("2026-11-12", m.ReleaseDate);
+            Assert.Equal("2.0", m.EulaVersion);
         }
 
         // --- The "update available" dialog -------------------------------------

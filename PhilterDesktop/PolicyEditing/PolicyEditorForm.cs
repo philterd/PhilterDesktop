@@ -865,7 +865,7 @@ namespace PhilterDesktop.PolicyEditing
 
             string json = LegacyConditions.RemoveUnparseable(
                 string.IsNullOrWhiteSpace(entity.Json) ? "{}" : entity.Json, out IReadOnlyList<string> removed);
-            _policy = PolicySerializer.DeserializeFromJson(json);
+            _policy = PolicyLoader.Load(json);
 
             // Surface the engine's implicit default: give every enabled filter that has no strategy an
             // explicit REDACT ({{{REDACTED-%t}}}) entry, so it's visible in Configure instead of implied.
@@ -1087,6 +1087,7 @@ namespace PhilterDesktop.PolicyEditing
             }
 
             // Only import a file that's a valid policy for this engine's schema.
+            text = PolicyLoader.RemoveRetiredFilters(text);
             PolicyValidationResult validation = PolicyValidator.Validate(text);
             if (!validation.IsValid)
             {
@@ -1105,7 +1106,7 @@ namespace PhilterDesktop.PolicyEditing
             {
                 ShowRemovedConditions(removed, "The policy will be imported without them.");
             }
-            PhileasPolicy imported = PolicySerializer.DeserializeFromJson(text);
+            PhileasPolicy imported = PolicyLoader.Load(text);
             string name = string.IsNullOrWhiteSpace(imported.Name)
                 ? Path.GetFileNameWithoutExtension(dlg.FileName)
                 : imported.Name;

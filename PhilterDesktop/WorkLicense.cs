@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+using System.Security.Cryptography;
+using System.Text;
 using PhilterData;
 
 namespace PhilterDesktop
@@ -63,6 +65,52 @@ namespace PhilterDesktop
         }
 
         public void Remove() => _repository.Clear();
+
+        /// <summary>
+        /// Imports the machine-wide license file's text if it verifies, is current, and runs longer than the
+        /// user's own current license. Each file is handled once (by hash), so a license the server later
+        /// removes isn't re-imported from the same file; a different file is. A file skipped for the user's
+        /// own longer license is looked at again, and imported if that license has since gone.
+        /// </summary>
+        public MachineLicenseImport ImportMachineFile(string? fileText, DateTime nowUtc)
+        {
+            string text = fileText?.Trim() ?? string.Empty;
+            if (text.Length == 0)
+            {
+                return MachineLicenseImport.Empty;
+            }
+            string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+            LicenseFileEntity? handled = _repository.GetHandledFile();
+            bool sameFile = handled?.Hash == hash;
+            if (sameFile && !handled!.KeptExisting)
+            {
+                return MachineLicenseImport.AlreadyHandled;
+            }
+
+            MachineLicenseImport result;
+            if (LicenseToken.Verify(text, _keys) is not { } info)
+            {
+                result = MachineLicenseImport.Invalid;
+            }
+            else if (!info.IsCurrent(nowUtc))
+            {
+                result = MachineLicenseImport.Expired;
+            }
+            else if (Current(nowUtc) is { } current && current.Expires.Date >= info.Expires.Date)
+            {
+                result = MachineLicenseImport.KeptExisting;
+            }
+            else
+            {
+                result = Accept(text, nowUtc) is not null ? MachineLicenseImport.Imported : MachineLicenseImport.Invalid;
+            }
+            if (sameFile && result == MachineLicenseImport.KeptExisting)
+            {
+                return MachineLicenseImport.AlreadyHandled; // still kept: nothing new to log
+            }
+            _repository.SetHandledFile(hash, result == MachineLicenseImport.KeptExisting);
+            return result;
+        }
 
         /// <summary>
         /// Due when a token is stored and it's been <see cref="RefreshInterval"/> since the last refresh,

@@ -36,11 +36,11 @@ namespace PhilterDesktop.PolicyEditing
         {
             ("Personal", new[] { "FirstName", "Surname", "Age" }),
             ("Contact", new[] { "EmailAddress", "PhoneNumber", "PhoneNumberExtension" }),
-            ("Location", new[] { "City", "County", "State", "StateAbbreviation", "ZipCode", "StreetAddress" }),
+            ("Location", new[] { "City", "County", "State", "ZipCode", "StreetAddress" }),
             ("Financial", new[] { "CreditCard", "BankRoutingNumber", "IbanCode", "BitcoinAddress", "Currency" }),
             ("Identifiers", new[] { "Ssn", "Itin", "Ein", "CanadaSin", "DriversLicense", "PassportNumber", "Vin", "TrackingNumber" }),
             ("Technical", new[] { "IpAddress", "MacAddress", "Url" }),
-            ("Medical", new[] { "Hospital" }),
+            ("Medical", new[] { "Hospital", "MedicalRecordNumber", "HealthPlanMemberId", "Mbi", "Npi", "DeaNumber", "DeviceIdentifier" }),
             ("Other", new[] { "Date" }),
         };
 
@@ -124,7 +124,6 @@ namespace PhilterDesktop.PolicyEditing
                 ["City"] = "e.g. Springfield",
                 ["County"] = "e.g. Cook County",
                 ["State"] = "e.g. California",
-                ["StateAbbreviation"] = "e.g. CA",
                 ["ZipCode"] = "e.g. 90210",
                 ["StreetAddress"] = "e.g. 123 Main St",
                 ["CreditCard"] = "e.g. 4111 1111 1111 1111",
@@ -144,6 +143,12 @@ namespace PhilterDesktop.PolicyEditing
                 ["MacAddress"] = "e.g. 00:1A:2B:3C:4D:5E",
                 ["Url"] = "e.g. https://example.com",
                 ["Hospital"] = "e.g. Mercy Hospital",
+                ["MedicalRecordNumber"] = "e.g. MRN 12345678",
+                ["HealthPlanMemberId"] = "e.g. Member ID ABC123456",
+                ["Mbi"] = "e.g. 1EG4-TE5-MK73",
+                ["Npi"] = "e.g. 1234567893",
+                ["DeaNumber"] = "e.g. AB1234563",
+                ["DeviceIdentifier"] = "e.g. S/N 12345678",
                 ["Date"] = "e.g. 03/04/2020",
             };
 
@@ -320,7 +325,7 @@ namespace PhilterDesktop.PolicyEditing
         {
             ["Ssn"] = "SSN", ["Vin"] = "VIN", ["Url"] = "URL",
             ["Ip"] = "IP", ["Iban"] = "IBAN", ["Mac"] = "MAC", ["Ein"] = "EIN",
-            ["Itin"] = "ITIN", ["Sin"] = "SIN"
+            ["Itin"] = "ITIN", ["Sin"] = "SIN", ["Npi"] = "NPI", ["Dea"] = "DEA", ["Mbi"] = "MBI"
         };
 
         public static string Humanize(string name)
