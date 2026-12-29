@@ -428,6 +428,12 @@ namespace PhilterDesktop
             PdfOutputQuality pdfOutputQuality = PdfOutputQuality.Balanced)
         {
             filterService ??= new FilterService();
+            if (policy is not null)
+            {
+                // Point name detection at the on-device model. Without a model path the engine would send
+                // the text to a web service instead.
+                PhEyeModel.Prepare(policy);
+            }
             switch (fileType.ToLowerInvariant())
             {
                 case ".docx":

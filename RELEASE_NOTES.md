@@ -52,6 +52,10 @@ All notable changes to Philter Desktop are recorded here, newest first.
 - **Fixed:** Modify Redaction no longer writes a new Word, Excel, or PDF copy when the policy can't be
   used, which could leave text in shapes, charts, comments, headers, and footers unredacted. It shows the
   reason instead.
+- **Fixed:** Modify Redaction didn't use the on-device model for name detection, which the **default**
+  policy turns on. For a Word document with shapes or charts, or an Excel workbook with comments, headers,
+  footers, or charts, it tried to send that text to port 8080 on the same computer. Usually it then
+  stopped with an error. If another program answered there, that program received the text.
 - **Fixed:** a strategy condition on the matched text or context needs a value. An empty *equals* value
   never matched, so the strategy left every value unredacted.
 - **Fixed:** the **Legal court filing** template now turns on the EIN and ITIN detectors, so a new
