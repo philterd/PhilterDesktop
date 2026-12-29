@@ -288,6 +288,7 @@ namespace PhilterDesktop
                     ParagraphIndex = -1,
                     CharacterStart = dlg.Start,
                     CharacterEnd = dlg.Stop,
+                    Text = TextSpanAnchoring.Slice(_originalText, dlg.Start, dlg.Stop),
                     Replacement = dlg.Replacement
                 });
                 _spans = _spans.OrderBy(s => s.CharacterStart).ToList();
@@ -308,6 +309,7 @@ namespace PhilterDesktop
                 {
                     span.CharacterStart = dlg.Start;
                     span.CharacterEnd = dlg.Stop;
+                    span.Text = TextSpanAnchoring.Slice(_originalText, dlg.Start, dlg.Stop);
                 }
                 span.Replacement = dlg.Replacement;
                 RefreshAll();

@@ -474,7 +474,17 @@ namespace PhilterDesktop
                     }
                     break;
                 case ".csv":
-                    await Task.Run(() => CsvRedactor.ApplySpans(sourcePath, outputPath, spans));
+                    await Task.Run(() =>
+                    {
+                        // Spans are applied by field ordinal and offsets, so refuse (before writing anything)
+                        // rather than redact the wrong fields when the source has changed.
+                        List<RedactionSpanEntity> unmatched = CsvRedactor.FindUnmatched(sourcePath, spans);
+                        if (unmatched.Count > 0)
+                        {
+                            throw new StaleRedactionSpansException(unmatched);
+                        }
+                        CsvRedactor.ApplySpans(sourcePath, outputPath, spans);
+                    });
                     break;
                 default:
                     await ApplyTextSpansAsync(sourcePath, outputPath, spans);
@@ -538,7 +548,15 @@ namespace PhilterDesktop
             Encoding textEncoding = TextEncodingDetector.Detect(sourcePath); // preserve the source encoding/BOM
             string text = await File.ReadAllTextAsync(sourcePath);
 
-            // Spans are applied by character position (start/stop), regardless of how they originated.
+            // Spans are applied by character position (start/stop), regardless of how they originated, so
+            // refuse (before writing anything) rather than redact the wrong characters when the source has
+            // changed since they were saved.
+            List<RedactionSpanEntity> unmatched = TextSpanAnchoring.Unmatched(text, spans);
+            if (unmatched.Count > 0)
+            {
+                throw new StaleRedactionSpansException(unmatched);
+            }
+
             var ranges = new List<ReplacementRange>();
             foreach (RedactionSpanEntity s in spans)
             {

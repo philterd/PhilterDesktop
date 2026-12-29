@@ -15,6 +15,7 @@
  */
 
 using Phileas.Services.Office;
+using PhilterData;
 
 namespace PhilterDesktop
 {
@@ -169,6 +170,18 @@ namespace PhilterDesktop
             : base($"{unmatched.Count} saved redaction{(unmatched.Count == 1 ? " no longer matches" : "s no longer match")} the original document.")
         {
             Unmatched = unmatched;
+        }
+
+        /// <summary>For plain-text and CSV spans, which have no paragraph (the message shows their saved text).</summary>
+        public StaleRedactionSpansException(IReadOnlyList<RedactionSpanEntity> unmatched)
+            : this(unmatched.Select(s => new OfficeRedactionSpan
+            {
+                ParagraphIndex = -1,
+                CharacterStart = s.CharacterStart,
+                CharacterEnd = s.CharacterEnd,
+                Text = s.Text
+            }).ToList())
+        {
         }
 
         public IReadOnlyList<OfficeRedactionSpan> Unmatched { get; }
