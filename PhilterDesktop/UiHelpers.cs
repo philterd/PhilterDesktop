@@ -245,7 +245,7 @@ namespace PhilterDesktop
         /// <summary>Creates a top-docked warning strip (not yet added to any form).</summary>
         public static Panel Create(string text)
         {
-            var panel = new Panel
+            var panel = new WarningBannerPanel
             {
                 Dock = DockStyle.Top,
                 BackColor = BackColor,
@@ -256,29 +256,34 @@ namespace PhilterDesktop
 
             var label = new Label
             {
-                Dock = DockStyle.Fill,
-                AutoSize = false,
+                Dock = DockStyle.Top, // a Fill label adds no height to the panel, so the text wouldn't show
                 Text = "⚠  " + text, // ⚠ + message
                 ForeColor = ForeColor,
                 Font = new Font(ModernTheme.UiFont, FontStyle.Bold),
                 TextAlign = ContentAlignment.MiddleLeft,
-                Height = 38
+                UseMnemonic = false
             };
 
             panel.Controls.Add(label);
+            ModernTheme.FitHeightToText(label);
             return panel;
         }
 
         /// <summary>
-        /// Adds a top-docked warning strip to <paramref name="form"/>. Added last so it docks at the very
-        /// top, above the form's other content.
+        /// Adds a top-docked warning strip to <paramref name="form"/>. Sent to the back so it docks first, at
+        /// the very top; in front, it would cover the form's other content.
         /// </summary>
         public static void AddTo(Form form, string text)
         {
             Panel panel = Create(text);
             form.Controls.Add(panel);
-            panel.BringToFront();
+            panel.SendToBack();
         }
+    }
+
+    /// <summary>A warning strip, which <see cref="ModernTheme"/> leaves in its own colors.</summary>
+    internal sealed class WarningBannerPanel : Panel
+    {
     }
 
     /// <summary>

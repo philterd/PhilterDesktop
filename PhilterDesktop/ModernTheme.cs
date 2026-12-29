@@ -224,6 +224,11 @@ namespace PhilterDesktop
         {
             foreach (Control control in controls)
             {
+                if (control is WarningBannerPanel)
+                {
+                    continue; // keeps its warning colors
+                }
+
                 StyleControl(control);
 
                 if (control.HasChildren)

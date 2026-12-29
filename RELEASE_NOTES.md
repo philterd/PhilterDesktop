@@ -64,6 +64,8 @@ All notable changes to Philter Desktop are recorded here, newest first.
 - **Fixed:** **Check for Leftover PII**, **Using the same policy**, shows an error when that policy was
   deleted. Before, it looked for nothing and could report the copy as clean. If Modify Redaction made the
   copy with a replacement policy, the check uses that one.
+- **Fixed:** the warning that name detection is unavailable showed as an empty gray bar in the main window
+  and the previews. Its text is now visible.
 - **Fixed:** an imported or hand-edited policy could send text from your documents to a server it named.
   Philter Desktop now ignores those settings, and the Policy Editor lists them.
 - **Fixed:** Modify Redaction asks for another policy when the one a Word, Excel, or PDF document was
