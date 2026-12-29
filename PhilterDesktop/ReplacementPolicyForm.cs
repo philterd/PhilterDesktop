@@ -17,8 +17,8 @@
 namespace PhilterDesktop
 {
     /// <summary>
-    /// Asks which policy to use for a new redacted copy when the document's own policy was deleted. Nothing
-    /// is preselected, so a policy that looks for the wrong things isn't used by accident.
+    /// Asks which policy to use for a new redacted copy when the document's own policy was deleted. Only the
+    /// last choice is preselected, so a policy that looks for the wrong things isn't used by accident.
     /// </summary>
     internal sealed class ReplacementPolicyForm : Form
     {
@@ -32,7 +32,7 @@ namespace PhilterDesktop
         /// <summary>The chosen policy's name, or null when none was chosen.</summary>
         public string? SelectedPolicy => _policy.SelectedItem as string;
 
-        public ReplacementPolicyForm(string missingPolicy, string fileType, IEnumerable<string> policies)
+        public ReplacementPolicyForm(string missingPolicy, string fileType, IEnumerable<string> policies, string lastChoice = "")
         {
             Text = "Choose a Policy";
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -47,6 +47,7 @@ namespace PhilterDesktop
 
             _policy.Items.AddRange(policies.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).Cast<object>().ToArray());
             _policy.SelectedIndexChanged += (_, _) => _ok.Enabled = _policy.SelectedIndex >= 0;
+            _policy.SelectedIndex = _policy.Items.IndexOf(lastChoice); // -1, nothing selected, when it's not there
 
             var root = new TableLayoutPanel
             {

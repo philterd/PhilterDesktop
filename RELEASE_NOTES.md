@@ -54,11 +54,17 @@ All notable changes to Philter Desktop are recorded here, newest first.
 - **Fixed:** Modify Redaction didn't use the on-device model for name detection, which the **default**
   policy turns on. For a Word document with shapes or charts, or an Excel workbook with comments, headers,
   footers, or charts, it tried to send that text to port 8080 on the same computer. Usually it then
-  stopped with an error. If another program answered there, that program received the text.
+  stopped with an error. If another program answered there, that program received the text. If the model
+  isn't installed, it now warns that names won't be checked for and asks before writing a copy.
 - **Fixed:** after **New Version** in Modify Redaction, redacting one worksheet of an Excel workbook that
   has several could leave the listed values readable. The new version didn't remember which worksheet was
   redacted. Copies written that way before this release may still show those values: open the version,
   click **Redact** again, and delete the old copy.
+- **Fixed:** redacting a worksheet that was renamed or deleted since it was chosen stops with an error.
+  Before, it wrote a copy with nothing redacted.
+- **Fixed:** **Check for Leftover PII**, **Using the same policy**, shows an error when that policy was
+  deleted. Before, it looked for nothing and could report the copy as clean. If Modify Redaction made the
+  copy with a replacement policy, the check uses that one.
 - **Fixed:** an imported policy, or one edited as JSON, could make Philter Desktop send text from your
   documents to a server the policy named. A replacement **generator** (Ollama) received the values found
   by the strategies that used it. Philter Desktop now ignores generators, and those strategies use their

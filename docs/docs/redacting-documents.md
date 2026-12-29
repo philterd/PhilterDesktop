@@ -316,8 +316,8 @@ To open a single redaction for editing, **double-click it** in the list. You can
 Text in Word shapes and charts, and in Excel comments, headers, footers, and charts, is checked again
 with the policy each time you click **Redact**, and a PDF policy can have areas that are always redacted.
 If the policy the document was redacted with no longer exists, Philter Desktop asks you to choose another
-one. Pick one that looks for the same kinds of information. The version remembers your choice, and
-reports show both policies. If you cancel, no new copy is written.
+one. Pick one that looks for the same kinds of information. It asks each time, with your last choice
+selected, so you can change it. Reports show both policies. If you cancel, no new copy is written.
 
 ### Seeing what was *not* redacted (low-confidence candidates)
 

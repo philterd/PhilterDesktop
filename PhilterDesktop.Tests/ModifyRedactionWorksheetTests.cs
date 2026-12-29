@@ -105,6 +105,21 @@ namespace PhilterDesktop.Tests
         }
 
         [Fact]
+        public async Task RenamedWorksheet_WritesNothing_AndSaysWhich()
+        {
+            string source = Path.Combine(_dir, "renamed.xlsx"), output = Path.Combine(_dir, "out.xlsx");
+            SpreadsheetTestHelper.CreateXlsx(source, new[] { new string?[] { "SSN " + Ssn } }, "Clients");
+
+            var modify = await Assert.ThrowsAsync<DocumentLoadException>(() => RedactionService.ApplySpansAsync(
+                source, output, ".xlsx", false, Array.Empty<RedactionSpanEntity>(), PolicyLoader.Load(SsnPolicy), worksheet: "Sheet1"));
+            var redact = await Assert.ThrowsAsync<DocumentLoadException>(() => RedactionService.RedactFileAsync(
+                source, output, PolicyLoader.Load(SsnPolicy), "c", new SettingsEntity(), new FilterService(), false, worksheet: "Sheet1"));
+
+            Assert.All(new[] { modify, redact }, e => Assert.Contains("'Sheet1'", UserError.Describe(e, output, writing: true)));
+            Assert.False(File.Exists(output));
+        }
+
+        [Fact]
         public void WorksheetFor_UsesTheVersionItWasCopiedFrom()
         {
             using var db = new LiteDatabase(new MemoryStream());

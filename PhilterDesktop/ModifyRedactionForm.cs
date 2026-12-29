@@ -599,19 +599,15 @@ namespace PhilterDesktop
                 if (policy is null && UsesPolicy(version.FileType))
                 {
                     // The policy was deleted. Without one, text that isn't saved as a redaction would be left
-                    // in, so use the one chosen last time or ask.
-                    replacementPolicy = version.ReplacementPolicy;
-                    policy = string.IsNullOrEmpty(replacementPolicy) ? null : LoadPolicyOrThrow(replacementPolicy);
-                    if (policy is null)
+                    // in. Asked each time, with the last choice selected, so a wrong choice can be changed.
+                    if (ChooseReplacementPolicy(version.Policy, version.FileType, _policies.GetAll().Select(p => p.Name),
+                            version.ReplacementPolicy ?? string.Empty) is not { } chosen)
                     {
-                        if (ChooseReplacementPolicy(version.Policy, version.FileType, _policies.GetAll().Select(p => p.Name)) is not { } chosen)
-                        {
-                            return;
-                        }
-                        replacementPolicy = chosen;
-                        policy = LoadPolicyOrThrow(chosen)
-                            ?? throw new InvalidOperationException($"The policy '{chosen}' no longer exists.");
+                        return;
                     }
+                    replacementPolicy = chosen;
+                    policy = LoadPolicyOrThrow(chosen)
+                        ?? throw new InvalidOperationException($"The policy '{chosen}' no longer exists.");
                 }
             }
             catch (Exception ex) when (UsesPolicy(version.FileType))
@@ -623,6 +619,13 @@ namespace PhilterDesktop
             catch
             {
                 policy = null; // this file type is redacted from the saved redactions alone
+            }
+
+            // Only these are checked for names again; a PDF is redacted from its saved redactions.
+            if (policy is not null && version.FileType.ToLowerInvariant() is ".docx" or ".xlsx" &&
+                NamesUnavailable(policy!) && !ConfirmWithoutNames(NamesUnavailableMessage(version.FileType)))
+            {
+                return;
             }
 
             // Resolve the output the same way the main redaction paths do — honoring the configured
@@ -697,7 +700,7 @@ namespace PhilterDesktop
             }
 
             version.OutputPath = output;
-            version.ReplacementPolicy = replacementPolicy; // remembered, so it isn't asked for again
+            version.ReplacementPolicy = replacementPolicy;
             _versions.Update(version);
             RedactionChanged = true; // the new output is unverified; the caller resets the stale verdict
             ReloadVersions(selectLatest: false, select: version.Id);
@@ -786,14 +789,30 @@ namespace PhilterDesktop
         internal Action<string> OpenOutput = OpenInDefaultApp;
 
         /// <summary>
-        /// Asks for a policy to use in place of a deleted one, given its name, the file type, and the policies
-        /// to choose from. Null cancels. Tests replace it to answer without a dialog.
+        /// Asks for a policy to use in place of a deleted one, given its name, the file type, the policies to
+        /// choose from, and the last choice (or empty). Null cancels. Tests replace it to answer without a dialog.
         /// </summary>
-        internal Func<string, string, IEnumerable<string>, string?> ChooseReplacementPolicy = (missing, fileType, policies) =>
+        internal Func<string, string, IEnumerable<string>, string, string?> ChooseReplacementPolicy = (missing, fileType, policies, last) =>
         {
-            using var form = new ReplacementPolicyForm(missing, fileType, policies);
+            using var form = new ReplacementPolicyForm(missing, fileType, policies, last);
             return form.ShowDialog(ActiveForm) == DialogResult.OK ? form.SelectedPolicy : null;
         };
+
+        /// <summary>Whether a policy looks for names but the on-device model is missing; tests replace it.</summary>
+        internal Func<PhileasPolicy, bool> NamesUnavailable = PhEyeModel.RequestedButUnavailable;
+
+        /// <summary>Asks whether to write a copy without checking for names; tests replace it to answer.</summary>
+        internal Func<string, bool> ConfirmWithoutNames = text =>
+            MessageBox.Show(text, "Modify Redaction", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+
+        private static string NamesUnavailableMessage(string fileType) =>
+            "On-device name detection is unavailable, so names can't be checked for in this document's " +
+            (string.Equals(fileType, ".xlsx", StringComparison.OrdinalIgnoreCase)
+                ? "comments, headers, footers, and charts"
+                : "shapes and charts") +
+            ". Any that aren't in the list will be left readable. Reinstall Philter Desktop to restore name detection." +
+            Environment.NewLine + Environment.NewLine + "Write the new copy anyway?";
 
         /// <summary>Shows why a version's policy can't be used; tests replace it to read the message.</summary>
         internal Action<string> ShowPolicyError = text =>

@@ -121,6 +121,22 @@ namespace PhilterDesktop
 
             return new PhileasPolicy { Name = "Broad leftover check", Identifiers = identifiers };
         }
+
+        /// <summary>
+        /// The policy that made a version's redacted copy: its own, or the replacement used after that one was
+        /// deleted. Throws when neither can be used, because checking with an empty policy would find nothing
+        /// and look clean.
+        /// </summary>
+        public static PhileasPolicy Same(RedactionVersionEntity version, Func<string, PolicyEntity?> find)
+        {
+            PolicyEntity? policy = find(version.Policy) ??
+                (string.IsNullOrEmpty(version.ReplacementPolicy) ? null : find(version.ReplacementPolicy));
+            return policy is null
+                ? throw new InvalidOperationException(
+                    $"The policy '{version.Policy}' no longer exists, so the document can't be checked with it. " +
+                    "Choose Check for Leftover PII, Using a broad policy instead.")
+                : PolicyLoader.LoadSaved(policy.Name, policy.Json);
+        }
     }
 
     /// <summary>

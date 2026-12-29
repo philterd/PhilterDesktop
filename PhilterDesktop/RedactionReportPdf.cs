@@ -47,6 +47,7 @@ namespace PhilterDesktop
                 w.Field("File type", m.FileType);
                 w.Field("Redacted on", RedactionReport.FormatUtc(m.RedactedUtc));
                 w.Field("Policy", m.Policy);
+                if (m.ReplacementPolicy.Length > 0) w.Field("Replacement policy", m.ReplacementPolicy + RedactionReport.ReplacementPolicyNote);
                 w.Field("Context", m.Context);
                 if (m.Version > 0) w.Field("Version", m.Version.ToString());
                 if (m.MachineName is not null) w.Field("Machine", m.MachineName);

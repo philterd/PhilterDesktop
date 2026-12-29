@@ -338,6 +338,7 @@ namespace PhilterDesktop
             if (extension == ".xlsx")
             {
                 // Spreadsheet: redact per cell; optionally fully redact selected columns.
+                await Task.Run(() => EnsureWorksheetExists(inputPath, worksheet));
                 List<RedactionSpanEntity> xlsxSpans = await Task.Run(() => OfficeSpanMapping.ToEntities(XlsxRedactor.Redact(
                     inputPath,
                     outputPath,
@@ -473,6 +474,7 @@ namespace PhilterDesktop
                     Func<string, TextFilterResult>? xlsxFilter = SavedRedactionFilter.Wrap(policy is null
                         ? null
                         : text => filterService.Filter(policy, string.Empty, 0, text), spans);
+                    await Task.Run(() => EnsureWorksheetExists(sourcePath, worksheet));
                     await Task.Run(() => XlsxRedactor.ApplySpans(sourcePath, outputPath, OfficeSpanMapping.ToOfficeSpans(spans), worksheet, xlsxFilter, redactOfficeHeadersFooters, redactOfficeCharts, redactCachedFormulaValues, redactPivotCaches, removeUninspectableEmbeddedObjects));
                     if (wordScrub.HasFlag(WordScrubOptions.Metadata))
                     {
@@ -580,6 +582,19 @@ namespace PhilterDesktop
                 sb.Insert(r.Start, r.Replacement ?? string.Empty);
             }
             await SafeOutput.WriteTextAsync(outputPath, sb.ToString(), textEncoding);
+        }
+
+        // The engine skips every worksheet with another name, so a missing one would give a copy with nothing
+        // redacted that looks like a success.
+        private static void EnsureWorksheetExists(string path, string? worksheet)
+        {
+            if (!string.IsNullOrEmpty(worksheet) && !XlsxRedactor.ReadSheetNames(path).Contains(worksheet, StringComparer.Ordinal))
+            {
+                throw new DocumentLoadException(
+                    $"No redacted copy was written, because the worksheet '{worksheet}' is no longer in " +
+                    $"\"{Path.GetFileName(path)}\". It may have been renamed or deleted. Change its name back, or use " +
+                    "Redact Spreadsheet to choose a worksheet and redact the workbook again.");
+            }
         }
 
         private static async Task ApplyPdfSpansAsync(

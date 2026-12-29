@@ -3100,15 +3100,20 @@ namespace PhilterDesktop
 
             string output = ResolveRedactedOutputPath(id, entity.Name);
             Policy policy;
-            if (broadPolicy)
+            try
             {
-                policy = VerificationPolicy.Broad();
+                policy = broadPolicy ? VerificationPolicy.Broad() : VerificationPolicy.Same(latest, _policyRepository.FindByName);
             }
-            else
+            catch (Exception ex)
             {
-                PolicyEntity? policyEntity = _policyRepository.FindByName(latest.Policy);
-                policy = PolicyLoader.Load(
-                    string.IsNullOrWhiteSpace(policyEntity?.Json) ? "{}" : policyEntity!.Json);
+                // Recorded as well as shown, so an earlier result doesn't stay in the queue as if it still held.
+                var failed = new VerificationOutcome { Status = VerificationStatus.Error, Error = ex.Message };
+                ApplyVerificationFields(entity, failed);
+                _redactionQueueRepository.Update(entity);
+                LoadRedactionQueue();
+                using var error = new VerificationResultForm(Path.GetFileName(output), failed);
+                error.ShowDialog(owner);
+                return failed;
             }
             GlobalLists.Apply(policy, _settingsRepository.GetSettings());
 

@@ -124,6 +124,8 @@ namespace PhilterDesktop
             };
         }
 
+        internal const string ReplacementPolicyNote = " (used for the redacted copy because the original policy was deleted)";
+
         /// <summary>Renders the report model as a self-contained HTML document (inline CSS, no assets).</summary>
         public static string ToHtml(RedactionReportModel m)
         {
@@ -149,7 +151,7 @@ namespace PhilterDesktop
             Row(sb, "Policy", E(m.Policy));
             if (m.ReplacementPolicy.Length > 0)
             {
-                Row(sb, "Replacement policy", E(m.ReplacementPolicy) + " (used for the redacted copy because the original policy was deleted)");
+                Row(sb, "Replacement policy", E(m.ReplacementPolicy + ReplacementPolicyNote));
             }
             Row(sb, "Context", E(m.Context));
             if (m.Version > 0) Row(sb, "Version", m.Version.ToString(CultureInfo.InvariantCulture));

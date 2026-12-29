@@ -57,12 +57,13 @@ namespace PhilterDesktop.Tests
             _ => string.Empty
         };
 
-        private sealed record Asked(string Missing, string FileType, List<string> Policies);
+        private sealed record Asked(string Missing, string FileType, List<string> Policies, string Last);
 
         // Redacts a version whose policy, "Clinic", no longer exists, answering the question with `choice`.
         private (List<Asked> Asked, List<string> Errors, List<string> Opened, RedactionVersionEntity Saved, bool Changed) Redact(
             string fileType, string? choice, int times = 1, string legalPolicy = SsnPolicy,
-            RedactionSpanEntity? listed = null, Action<string>? whileAsking = null)
+            RedactionSpanEntity? listed = null, Action<string>? whileAsking = null,
+            Func<string, bool>? withoutNames = null)
         {
             var asked = new List<Asked>();
             var errors = new List<string>();
@@ -95,9 +96,11 @@ namespace PhilterDesktop.Tests
                     ShowInTaskbar = false,
                     ShowPolicyError = errors.Add,
                     OpenOutput = opened.Add,
-                    ChooseReplacementPolicy = (missing, type, names) =>
+                    NamesUnavailable = _ => withoutNames is not null,
+                    ConfirmWithoutNames = text => withoutNames!(text),
+                    ChooseReplacementPolicy = (missing, type, names, last) =>
                     {
-                        asked.Add(new Asked(missing, type, names.ToList()));
+                        asked.Add(new Asked(missing, type, names.ToList(), last));
                         whileAsking?.Invoke(version.SourcePath);
                         return choice;
                     }
@@ -140,11 +143,12 @@ namespace PhilterDesktop.Tests
         [InlineData(".docx")]
         [InlineData(".xlsx")]
         [InlineData(".pdf")]
-        public void DeletedPolicy_AsksForAnother_UsesIt_AndRemembersIt(string fileType)
+        public void DeletedPolicy_AsksForAnother_UsesIt_AndOffersItNextTime(string fileType)
         {
             var result = Redact(fileType, "Legal", times: 2);
 
-            Asked asked = Assert.Single(result.Asked); // not asked again the second time
+            Assert.Equal(new[] { "", "Legal" }, result.Asked.Select(a => a.Last)); // asked again, so it can be changed
+            Asked asked = result.Asked[0];
             Assert.Equal("Clinic", asked.Missing);
             Assert.Equal(fileType, asked.FileType);
             Assert.Equal(new[] { "Legal", "default" }, asked.Policies.Order(StringComparer.Ordinal));
@@ -203,6 +207,42 @@ namespace PhilterDesktop.Tests
             Assert.Contains("SSN [ID]", text);
         }
 
+        [Theory]
+        [InlineData(".docx", false)]
+        [InlineData(".docx", true)]
+        [InlineData(".xlsx", false)]
+        [InlineData(".xlsx", true)]
+        public void NamesModelMissing_AsksBeforeWritingACopy(string fileType, bool proceed)
+        {
+            var messages = new List<string>();
+            var result = Redact(fileType, "Legal", withoutNames: text => { messages.Add(text); return proceed; });
+
+            Assert.Contains(fileType == ".xlsx" ? "comments" : "shapes", Assert.Single(messages));
+            Assert.Equal(proceed ? 1 : 0, Outputs().Length);
+            Assert.Equal(proceed, result.Changed);
+        }
+
+        [Fact]
+        public void NamesModelMissing_DoesntAskForAPdf() =>
+            Assert.Single(Redact(".pdf", "Legal", withoutNames: _ => throw new InvalidOperationException("asked")).Opened);
+
+        [Fact]
+        public void LeftoverCheck_UsesTheReplacement_AndNeverAnEmptyPolicy()
+        {
+            var version = new RedactionVersionEntity { Policy = "Clinic", ReplacementPolicy = "Legal" };
+            var clinic = new PolicyEntity { Name = "Clinic", Json = "{\"identifiers\":{\"emailAddress\":{}}}" };
+            var legal = new PolicyEntity { Name = "Legal", Json = SsnPolicy };
+            Func<string, PolicyEntity?> Saved(params PolicyEntity[] saved) => name => saved.FirstOrDefault(p => p.Name == name);
+
+            Assert.NotNull(VerificationPolicy.Same(version, Saved(clinic, legal)).Identifiers.EmailAddress);
+            Assert.NotNull(VerificationPolicy.Same(version, Saved(legal)).Identifiers.Ssn);
+            Assert.Contains("'Clinic'", Assert.Throws<InvalidOperationException>(() => VerificationPolicy.Same(version, Saved())).Message);
+            version.ReplacementPolicy = string.Empty;
+            Assert.Throws<InvalidOperationException>(() => VerificationPolicy.Same(version, Saved(legal)));
+            clinic.Json = "";
+            Assert.Throws<InvalidOperationException>(() => VerificationPolicy.Same(version, Saved(clinic)));
+        }
+
         [Fact]
         public void FileWrittenWhileAsking_IsNotOverwritten()
         {
@@ -227,6 +267,13 @@ namespace PhilterDesktop.Tests
             string html = RedactionReport.ToHtml(new RedactionReportModel { Policy = "Clinic", ReplacementPolicy = "Legal" });
             Assert.Contains("Clinic", html);
             Assert.Contains("Legal (used for the redacted copy", html);
+            string Pdf(string replacement)
+            {
+                using var pdf = UglyToad.PdfPig.PdfDocument.Open(RedactionReportPdf.ToPdfBytes(new RedactionReportModel { Policy = "Clinic", ReplacementPolicy = replacement }));
+                return string.Concat(pdf.GetPages().Select(p => p.Text)).Replace(" ", "");
+            }
+            Assert.Contains("Legal(usedfortheredactedcopy", Pdf("Legal"));
+            Assert.DoesNotContain("Replacementpolicy", Pdf(""));
 
             version.ReplacementPolicy = string.Empty;
             Assert.DoesNotContain("replacementPolicy", RedactionExplanation.ToJson(version, Array.Empty<RedactionSpanEntity>(), "1", DateTimeOffset.UtcNow));
@@ -255,6 +302,12 @@ namespace PhilterDesktop.Tests
             form.PolicyChoice.SelectedItem = "Legal";
             Assert.True(form.CanAccept);
             Assert.Equal("Legal", form.SelectedPolicy);
+
+            using var again = new ReplacementPolicyForm("Clinic", ".xlsx", new[] { "Legal", "default" }, "Legal");
+            Assert.Equal("Legal", again.SelectedPolicy);
+            Assert.True(again.CanAccept);
+            using var gone = new ReplacementPolicyForm("Clinic", ".xlsx", new[] { "default" }, "Legal");
+            Assert.False(gone.CanAccept);
         });
     }
 }

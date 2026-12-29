@@ -94,6 +94,21 @@ namespace PhilterDesktop.Tests
         }
 
         [Fact]
+        public void SavedRedactionThatChangesNothing_LeavesItToThePolicy()
+        {
+            Func<string, TextFilterResult> policy = Policy((0, 4, "[P]"));
+            Assert.Equal("[P] left.", SavedRedactionFilter.Wrap(policy, new[] { Saved("Jane", "Jane", 0) })!("Jane left.").FilteredText);
+        }
+
+        [Fact]
+        public void SameTextSavedTwice_UsesTheOneSavedAtThatPosition()
+        {
+            var filter = SavedRedactionFilter.Wrap(null, new[] { Saved("John Smith", "[PATIENT]", 8), Saved("John Smith", "[DOCTOR]", 11) })!;
+            Assert.Equal("Patient [PATIENT]", filter("Patient John Smith").FilteredText);
+            Assert.Equal("My doctor: [DOCTOR]", filter("My doctor: John Smith").FilteredText);
+        }
+
+        [Fact]
         public void PositionedRedactions_LeaveTheFilterAlone()
         {
             Func<string, TextFilterResult> policy = Policy();
