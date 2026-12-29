@@ -53,6 +53,8 @@ Requires **Inno Setup 6.3+** (`ISCC.exe` on PATH or in the default install locat
 
 - Installs **per-user by default** (no admin); users can choose all-users in the wizard or via
   `/ALLUSERS`. Default build is **self-contained**, so the target needs no .NET runtime.
+  The build stops if the bundled runtime is older than `$minimumRuntime` in `build-setup.ps1`; to fix that,
+  update the .NET SDK on the build machine.
 - Bundles everything `publish` produces: the app, native PDF libraries, and the on-device PhEye
   model under `Models\`.
 - Installs the **native build for the machine**: the arm64 files on Windows-on-ARM, the x64 files

@@ -72,6 +72,11 @@ $Sign = -not $NoSign
 
 $ErrorActionPreference = 'Stop'
 
+# The oldest .NET runtime that may ship inside the installer. The installed .NET SDK decides which one
+# gets bundled, and updating .NET on a user's computer doesn't change it. Raise this to the latest .NET 10
+# patch before each release: https://dotnet.microsoft.com/download/dotnet/10.0
+$minimumRuntime = [version]'10.0.16'
+
 $repo = Split-Path -Parent $PSScriptRoot
 $proj = Join-Path $repo "PhilterDesktop\PhilterDesktop.csproj"
 
@@ -287,6 +292,27 @@ function Assert-ComparableVersion {
     }
 }
 
+# ----- Bundled .NET runtime ----------------------------------------------------------------------
+
+# Prints the .NET runtime bundled in a self-contained publish, and throws if any part of it is older than
+# $Minimum. Both frameworks are checked because each is a separate download.
+function Assert-BundledRuntime {
+    param([Parameter(Mandatory)][string]$Dir, [Parameter(Mandatory)][version]$Minimum)
+    $configPath = Join-Path $Dir 'PhilterDesktop.runtimeconfig.json'
+    if (-not (Test-Path -LiteralPath $configPath)) { throw "Can't check the bundled .NET runtime: $configPath is missing." }
+    $frameworks = @((Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json).runtimeOptions.includedFrameworks)
+    foreach ($name in 'Microsoft.NETCore.App', 'Microsoft.WindowsDesktop.App') {
+        $bundled = ($frameworks | Where-Object { $_.name -eq $name }).version
+        if (-not $bundled) { throw "Can't check the bundled .NET runtime: $configPath doesn't list $name." }
+        Write-Host "Bundled .NET runtime: $name $bundled (minimum $Minimum)"
+        # A preview version such as 10.0.17-rc.1 doesn't match, so it's refused too.
+        if ($bundled -notmatch '^\d+\.\d+\.\d+$' -or [version]$bundled -lt $Minimum) {
+            throw ("The publish bundles $name $bundled, but $Minimum or later is required. Install the latest " +
+                ".NET SDK from https://dotnet.microsoft.com/download and build again.")
+        }
+    }
+}
+
 # ----- Microsoft Visual C++ Runtime ------------------------------------------------------------
 
 # ONNX Runtime (on-device name detection) links against the Visual C++ Runtime, which a clean Windows
@@ -409,6 +435,9 @@ foreach ($rid in $Runtime) {
     # $Version is set (below) it is reused for the remaining RIDs.
     $exe = Join-Path $publishDir "PhilterDesktop.exe"
     if (-not (Test-Path $exe)) { throw "Published exe not found at $exe" }
+
+    # A framework-dependent build bundles no runtime; it uses the one on the user's computer.
+    if (-not $FrameworkDependent) { Assert-BundledRuntime -Dir $publishDir -Minimum $minimumRuntime }
 
     # The bundled on-device model is the ONLY thing that redacts person names, so an installer without it
     # would silently ship names unredacted (only a per-run warning is shown). The Release publish downloads

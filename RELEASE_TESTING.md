@@ -14,6 +14,10 @@ experience, a real PDF, and a couple of GUI interactions.
 - A **clean** Windows 10 or 11 (x64) environment — a fresh VM snapshot, or a Windows Sandbox — with no
   prior Philter Desktop install and no development tools. (The "clean" part matters: it's what catches a
   missing runtime or bundled dependency.)
+- **The latest .NET 10 patch**, set before building. Look up the newest runtime at
+  https://dotnet.microsoft.com/download/dotnet/10.0, set `$minimumRuntime` in `Installer\build-setup.ps1`
+  to it, and update the .NET SDK on the build machine. The build prints the runtime it bundles for x64 and
+  ARM64, and stops if either is older.
 - The release installer, **`PhilterDesktop-Setup-<version>.exe`**, built with
   `Installer\build-setup.ps1`. One installer covers both architectures and installs the native build
   for the machine, so the same file is used on x64 and on Windows-on-ARM. Use the **default

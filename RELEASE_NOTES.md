@@ -42,6 +42,10 @@ All notable changes to Philter Desktop are recorded here, newest first.
 - **Changed:** **Population** is offered in strategy conditions only for **Zip Code**. On other filters it
   never matched, so the strategy left every value unredacted. Review policies that use it elsewhere.
 
+- **Changed:** the installer includes .NET runtime 10.0.16, which has
+  [security fixes](https://github.com/dotnet/core/blob/main/release-notes/10.0/10.0.16/10.0.16.md), some for
+  high-severity vulnerabilities. Updating .NET on the computer doesn't update the copy Philter Desktop uses,
+  so install this version to get them.
 - **Improved:** document path fields show the end of a long path, so the file name stays visible.
 
 - **Fixed:** with OCR on, redaction boxes on scanned PDFs could leave part of the text visible. A
