@@ -50,12 +50,18 @@ All notable changes to Philter Desktop are recorded here, newest first.
   has changed since it was redacted, which left the original values readable. As for Word documents, it
   lists the redactions that no longer match and writes no new copy.
 - **Fixed:** Modify Redaction no longer writes a new Word, Excel, or PDF copy when the policy can't be
-  used, which could leave text in shapes, charts, comments, headers, and footers unredacted. It shows the
-  reason instead.
+  used, which could leave some text unredacted. It shows the reason instead.
 - **Fixed:** Modify Redaction didn't use the on-device model for name detection, which the **default**
   policy turns on. For a Word document with shapes or charts, or an Excel workbook with comments, headers,
   footers, or charts, it tried to send that text to port 8080 on the same computer. Usually it then
   stopped with an error. If another program answered there, that program received the text.
+- **Fixed:** Modify Redaction asks for another policy when the one a Word, Excel, or PDF document was
+  redacted with has been deleted. Before, it wrote a new copy without a policy, which could leave text
+  unredacted in Word shapes and charts and in Excel comments, headers, footers, and charts, and drop a
+  PDF's always-redacted areas. Reports show both policies.
+- **Fixed:** Modify Redaction applies the listed redactions in Word shapes and charts and in Excel
+  comments, headers, footers, and charts even when the policy no longer looks for them. Before, they were
+  left readable in the new copy.
 - **Fixed:** a strategy condition on the matched text or context needs a value. An empty *equals* value
   never matched, so the strategy left every value unredacted.
 - **Fixed:** the **Legal court filing** template now turns on the EIN and ITIN detectors, so a new

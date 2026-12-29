@@ -49,7 +49,7 @@ namespace PhilterDesktop.Tests
         private static readonly string[] CodeBuilt =
         {
             "policy-editor", "policy-wizard", "filter-strategies", "filter-strategies-options", "filter-strategies-choice",
-            "add-filter-strategy",
+            "add-filter-strategy", "replacement-policy",
             "custom-identifiers", "custom-identifier", "policy-json", "pdf-regions", "add-region", "pdf-region-picker",
             "pheye-model", "ocr-advanced", "work-license", "work-license-licensed", "usage-choice", "usage-choice-work",
             "leftover-clean", "leftover-caveat", "leftover-found", "leftover-error"
@@ -73,6 +73,7 @@ namespace PhilterDesktop.Tests
                 new[] { new FilterOptionToggle { Label = "Only valid prefixes", Description = "Skip numbers whose prefix the IRS never issued.", Value = true } }),
             "filter-strategies-choice" => new FilterStrategiesForm("Phone Number", Array.Empty<object>(), typeof(PhoneNumberFilterStrategy),
                 new[] { FilterOptions.Read(FilterOptions.For("PhoneNumber")[0], new PhoneNumber { Leniency = "STRICT_GROUPING" })! }),
+            "replacement-policy" => new ReplacementPolicyForm("Clinic intake", ".xlsx", new[] { "default", "Legal" }),
             "custom-identifiers" => new CustomIdentifiersForm(new[] { new Identifier { Classification = "case", Pattern = "CASE-\\d+" } }),
             "custom-identifier" => new CustomIdentifierForm(new Identifier()),
             "policy-json" => new PolicyJsonForm("{\n  \"identifiers\": {\n    \"ssn\": {}\n  }\n}", "default"),

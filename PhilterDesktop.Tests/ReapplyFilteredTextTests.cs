@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using Phileas.Model;
 using PhilterData;
 using Xunit;
 
@@ -48,6 +49,56 @@ namespace PhilterDesktop.Tests
                 Assert.DoesNotContain("123-45-6789", text);
             }
             finally { Directory.Delete(dir, recursive: true); }
+        }
+
+        private static RedactionSpanEntity Saved(string text, string replacement, int start = -1) =>
+            new() { ParagraphIndex = -1, Text = text, Replacement = replacement, CharacterStart = start };
+
+        private static Func<string, TextFilterResult> Policy(params (int Start, int End, string Replacement)[] found) => text =>
+        {
+            var spans = found.Select(f => new Span { CharacterStart = f.Start, CharacterEnd = f.End, Text = text[f.Start..f.End], Replacement = f.Replacement, Applied = true }).ToList<Span>();
+            string filtered = text;
+            foreach (Span s in spans.OrderByDescending(s => s.CharacterStart))
+            {
+                filtered = filtered[..s.CharacterStart] + s.Replacement + filtered[s.CharacterEnd..];
+            }
+            return new TextFilterResult(filtered, spans);
+        };
+
+        [Fact]
+        public void SavedRedactions_AreAddedToWhatThePolicyFinds()
+        {
+            var filter = SavedRedactionFilter.Wrap(Policy((0, 3, "[P]")), new[] { Saved("Jane", "[N]") })!;
+            TextFilterResult result = filter("Bob met Jane and Jane.");
+            Assert.Equal("[P] met [N] and [N].", result.FilteredText);
+            Assert.Equal(new[] { 0, 8, 17 }, result.Spans.Select(s => s.CharacterStart));
+        }
+
+        [Theory]
+        [InlineData("Jane", 0, 10, "[P].")]        // the policy covers more
+        [InlineData("Jane Smith", 0, 4, "[S].")]   // the saved redaction covers more
+        [InlineData("Jane Smith", 0, 10, "[S].")]  // the same text: the saved replacement
+        [InlineData("Jane Sm", 3, 10, "[S].")]     // partly overlapping: nothing left readable
+        public void Overlaps_LeaveNothingReadable(string saved, int start, int end, string expected)
+        {
+            int at = "Jane Smith.".IndexOf(saved, StringComparison.Ordinal);
+            var filter = SavedRedactionFilter.Wrap(Policy((start, end, "[P]")), new[] { Saved(saved, "[S]", at) })!;
+            Assert.Equal(expected, filter("Jane Smith.").FilteredText);
+        }
+
+        [Fact]
+        public void SavedText_InsideALongerWord_IsRedactedOnlyAtItsSavedPosition()
+        {
+            Assert.Equal("In 2025, [A].", SavedRedactionFilter.Wrap(null, new[] { Saved("5", "[A]") })!("In 2025, 5.").FilteredText);
+            Assert.Equal("In 202[A], [A].", SavedRedactionFilter.Wrap(null, new[] { Saved("5", "[A]", 6) })!("In 2025, 5.").FilteredText);
+        }
+
+        [Fact]
+        public void PositionedRedactions_LeaveTheFilterAlone()
+        {
+            Func<string, TextFilterResult> policy = Policy();
+            Assert.Same(policy, SavedRedactionFilter.Wrap(policy, new[] { new RedactionSpanEntity { ParagraphIndex = 0, Text = "Jane" } }));
+            Assert.Null(SavedRedactionFilter.Wrap(null, Array.Empty<RedactionSpanEntity>()));
         }
     }
 }

@@ -437,9 +437,9 @@ namespace PhilterDesktop
             switch (fileType.ToLowerInvariant())
             {
                 case ".docx":
-                    Func<string, TextFilterResult>? docxDrawingFilter = policy is null
+                    Func<string, TextFilterResult>? docxDrawingFilter = SavedRedactionFilter.Wrap(policy is null
                         ? null
-                        : text => filterService.Filter(policy, string.Empty, 0, text);
+                        : text => filterService.Filter(policy, string.Empty, 0, text), spans);
                     await Task.Run(() =>
                     {
                         // Re-anchor saved spans to the source's current text, and refuse (before writing
@@ -470,9 +470,9 @@ namespace PhilterDesktop
                 case ".xlsx":
                     // Comments and (optionally) header/footer text aren't stored by position, so re-redact
                     // them via the policy filter as Modify re-renders the output.
-                    Func<string, TextFilterResult>? xlsxFilter = policy is null
+                    Func<string, TextFilterResult>? xlsxFilter = SavedRedactionFilter.Wrap(policy is null
                         ? null
-                        : text => filterService.Filter(policy, string.Empty, 0, text);
+                        : text => filterService.Filter(policy, string.Empty, 0, text), spans);
                     await Task.Run(() => XlsxRedactor.ApplySpans(sourcePath, outputPath, OfficeSpanMapping.ToOfficeSpans(spans), worksheet, xlsxFilter, redactOfficeHeadersFooters, redactOfficeCharts, redactCachedFormulaValues, redactPivotCaches, removeUninspectableEmbeddedObjects));
                     if (wordScrub.HasFlag(WordScrubOptions.Metadata))
                     {

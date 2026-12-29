@@ -58,6 +58,7 @@ namespace PhilterDesktop
                 RedactedOutput = version.OutputPath,
                 FileType = version.FileType,
                 Policy = version.Policy,
+                ReplacementPolicy = string.IsNullOrEmpty(version.ReplacementPolicy) ? null : version.ReplacementPolicy,
                 Context = version.Context,
                 Version = version.Version,
                 RedactedUtc = DateTime.SpecifyKind(version.CreatedAt, DateTimeKind.Utc),
@@ -118,6 +119,7 @@ namespace PhilterDesktop
             public string RedactedOutput { get; init; } = string.Empty;
             public string FileType { get; init; } = string.Empty;
             public string Policy { get; init; } = string.Empty;
+            public string? ReplacementPolicy { get; init; }
             public string Context { get; init; } = string.Empty;
             public int Version { get; init; }
             public DateTime RedactedUtc { get; init; }

@@ -185,6 +185,12 @@ namespace PhilterData
         public string FileType { get; set; } = string.Empty;
 
         public string Policy { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The policy Modify Redaction used in place of <see cref="Policy"/>, which was deleted. Empty when
+        /// none was needed. Kept apart because <see cref="Policy"/> is what found the redactions.
+        /// </summary>
+        public string ReplacementPolicy { get; set; } = string.Empty;
         public string Context { get; set; } = string.Empty;
 
         /// <summary>When true, .docx replacements are highlighted.</summary>

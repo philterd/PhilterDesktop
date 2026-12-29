@@ -88,6 +88,7 @@ namespace PhilterDesktop
                 OutputPath = version.OutputPath,
                 FileType = version.FileType,
                 Policy = version.Policy,
+                ReplacementPolicy = version.ReplacementPolicy ?? string.Empty,
                 Context = version.Context,
                 Version = version.Version,
                 SourceSha256 = sourceSha256,
@@ -146,6 +147,10 @@ namespace PhilterDesktop
             Row(sb, "File type", E(m.FileType));
             Row(sb, "Redacted on", E(FormatUtc(m.RedactedUtc)));
             Row(sb, "Policy", E(m.Policy));
+            if (m.ReplacementPolicy.Length > 0)
+            {
+                Row(sb, "Replacement policy", E(m.ReplacementPolicy) + " (used for the redacted copy because the original policy was deleted)");
+            }
             Row(sb, "Context", E(m.Context));
             if (m.Version > 0) Row(sb, "Version", m.Version.ToString(CultureInfo.InvariantCulture));
             if (m.MachineName is not null) Row(sb, "Machine", E(m.MachineName));
@@ -288,6 +293,7 @@ namespace PhilterDesktop
         public string OutputPath { get; init; } = string.Empty;
         public string FileType { get; init; } = string.Empty;
         public string Policy { get; init; } = string.Empty;
+        public string ReplacementPolicy { get; init; } = string.Empty;
         public string Context { get; init; } = string.Empty;
         public int Version { get; init; }
         public string SourceSha256 { get; init; } = string.Empty;

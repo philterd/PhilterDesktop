@@ -343,6 +343,7 @@ namespace PhilterDesktop
                 OutputPath = string.Empty, // produced when the user clicks Redact
                 FileType = latest.FileType,
                 Policy = latest.Policy,
+                ReplacementPolicy = latest.ReplacementPolicy,
                 Context = latest.Context,
                 Highlight = latest.Highlight
             };
@@ -571,7 +572,9 @@ namespace PhilterDesktop
         /// </summary>
         public bool RedactionChanged { get; private set; }
 
-        private async void OnRedact(object? sender, EventArgs e)
+        private async void OnRedact(object? sender, EventArgs e) => await RedactAsync();
+
+        internal async Task RedactAsync()
         {
             if (_selectedVersion is null)
             {
@@ -587,16 +590,28 @@ namespace PhilterDesktop
                 return;
             }
 
-            // Resolve the output the same way the main redaction paths do — honoring the configured
-            // output location (original folder vs. custom folder) and the suffix — then make it unique so
-            // re-redacting never silently overwrites an earlier output (e.g. version 1's original file).
-            string output = RedactionService.GetUniqueOutputPath(
-                RedactionService.GetOutputPath(version.SourcePath, _outputToOriginalLocation, _customOutputFolder, _redactedSuffix));
-
+            string replacementPolicy = string.Empty;
             PhileasPolicy? policy;
             try
             {
                 policy = LoadPolicyOrThrow(version.Policy);
+                if (policy is null && UsesPolicy(version.FileType))
+                {
+                    // The policy was deleted. Without one, text that isn't saved as a redaction would be left
+                    // in, so use the one chosen last time or ask.
+                    replacementPolicy = version.ReplacementPolicy;
+                    policy = string.IsNullOrEmpty(replacementPolicy) ? null : LoadPolicyOrThrow(replacementPolicy);
+                    if (policy is null)
+                    {
+                        if (ChooseReplacementPolicy(version.Policy, version.FileType, _policies.GetAll().Select(p => p.Name)) is not { } chosen)
+                        {
+                            return;
+                        }
+                        replacementPolicy = chosen;
+                        policy = LoadPolicyOrThrow(chosen)
+                            ?? throw new InvalidOperationException($"The policy '{chosen}' no longer exists.");
+                    }
+                }
             }
             catch (Exception ex) when (UsesPolicy(version.FileType))
             {
@@ -608,6 +623,14 @@ namespace PhilterDesktop
             {
                 policy = null; // this file type is redacted from the saved redactions alone
             }
+
+            // Resolve the output the same way the main redaction paths do — honoring the configured
+            // output location (original folder vs. custom folder) and the suffix — then make it unique so
+            // re-redacting never silently overwrites an earlier output (e.g. version 1's original file).
+            // Done after any question, since another redaction could write the same name in the meantime.
+            string NextOutput() => RedactionService.GetUniqueOutputPath(
+                RedactionService.GetOutputPath(version.SourcePath, _outputToOriginalLocation, _customOutputFolder, _redactedSuffix));
+            string output = NextOutput();
 
             // Lock the form while the re-redaction runs so the user can't edit spans, switch versions,
             // or close mid-write (which would race the async output).
@@ -644,6 +667,7 @@ namespace PhilterDesktop
                     // Checked again with the confirmed text, in case the source changed in the meantime.
                     List<RedactionSpanEntity> confirmed = _working
                         .Select(s => unconfirmed.FirstOrDefault(u => u.Span == s).Confirmed ?? s).ToList();
+                    output = NextOutput();
                     await ApplyAsync(confirmed);
                     if (!IsReadOnlyVersion)
                     {
@@ -671,12 +695,13 @@ namespace PhilterDesktop
             }
 
             version.OutputPath = output;
+            version.ReplacementPolicy = replacementPolicy; // remembered, so it isn't asked for again
             _versions.Update(version);
             RedactionChanged = true; // the new output is unverified; the caller resets the stale verdict
             ReloadVersions(selectLatest: false, select: version.Id);
 
             // Open the freshly redacted document in the system default application.
-            OpenInDefaultApp(output);
+            OpenOutput(output);
         }
 
         // The plain-text spans whose position the user has to confirm (see NeedsConfirmation), each with a
@@ -755,12 +780,25 @@ namespace PhilterDesktop
             }
         }
 
+        /// <summary>Opens the new copy; tests replace it so nothing is launched.</summary>
+        internal Action<string> OpenOutput = OpenInDefaultApp;
+
+        /// <summary>
+        /// Asks for a policy to use in place of a deleted one, given its name, the file type, and the policies
+        /// to choose from. Null cancels. Tests replace it to answer without a dialog.
+        /// </summary>
+        internal Func<string, string, IEnumerable<string>, string?> ChooseReplacementPolicy = (missing, fileType, policies) =>
+        {
+            using var form = new ReplacementPolicyForm(missing, fileType, policies);
+            return form.ShowDialog(ActiveForm) == DialogResult.OK ? form.SelectedPolicy : null;
+        };
+
         /// <summary>Shows why a version's policy can't be used; tests replace it to read the message.</summary>
         internal Action<string> ShowPolicyError = text =>
             MessageBox.Show(text, "Modify Redaction", MessageBoxButtons.OK, MessageBoxIcon.Error);
 
         // File types where re-redacting also filters text that isn't saved as a redaction (shapes, charts,
-        // comments, headers and footers) or applies policy settings.
+        // comments, headers and footers) or applies the policy's own settings (a PDF's always-redacted areas).
         internal static bool UsesPolicy(string fileType) => fileType.ToLowerInvariant() is ".docx" or ".xlsx" or ".pdf";
 
         // The named policy, or null when it no longer exists. Throws when it exists but can't be used.
