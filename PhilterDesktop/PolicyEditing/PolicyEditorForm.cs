@@ -167,6 +167,7 @@ namespace PhilterDesktop.PolicyEditing
         {
             ShowPhEyeDialog = dlg => dlg.ShowDialog(this);
             ShowJsonDialog = dlg => dlg.ShowDialog(this);
+            ShowConditionMessage = text => MessageBox.Show(this, text, "Policy Conditions", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             _repo = repo;
             _watchedFolders = watchedFolders;
 
@@ -842,9 +843,13 @@ namespace PhilterDesktop.PolicyEditing
                     _suppressComboChange = false;
                     return;
                 }
-                if (choice == DialogResult.Yes)
+                if (choice == DialogResult.Yes && !SaveCurrent())
                 {
-                    SaveCurrent();
+                    // Not saved, so stay on this policy instead of losing the edits.
+                    _suppressComboChange = true;
+                    _policyCombo.SelectedItem = _currentPolicyName;
+                    _suppressComboChange = false;
+                    return;
                 }
             }
 
@@ -863,9 +868,7 @@ namespace PhilterDesktop.PolicyEditing
                 return;
             }
 
-            string json = LegacyConditions.RemoveUnparseable(
-                string.IsNullOrWhiteSpace(entity.Json) ? "{}" : entity.Json, out IReadOnlyList<string> removed);
-            _policy = PolicyLoader.Load(json);
+            _policy = RefusedConditions.Load(string.IsNullOrWhiteSpace(entity.Json) ? "{}" : entity.Json);
 
             // Surface the engine's implicit default: give every enabled filter that has no strategy an
             // explicit REDACT ({{{REDACTED-%t}}}) entry, so it's visible in Configure instead of implied.
@@ -881,23 +884,39 @@ namespace PhilterDesktop.PolicyEditing
 
             SetEditingEnabled(true);
             _currentPolicyName = name;
-            _dirty = removed.Count > 0;
-            if (removed.Count > 0)
+            _dirty = false;
+
+            IReadOnlyList<RefusedCondition> refused = RefusedConditions.Find(_policy);
+            if (refused.Count > 0)
             {
-                ShowRemovedConditions(removed, "Save the policy to keep this change.");
+                ShowConditionMessage(ConditionMessage(
+                    "This policy can't redact anything until these strategy conditions are corrected:", refused));
             }
         }
 
-        private void ShowRemovedConditions(IReadOnlyList<string> removed, string action)
+        /// <summary>Shows a message about refused strategy conditions; tests replace it to read it.</summary>
+        internal Action<string> ShowConditionMessage;
+
+        internal static string ConditionMessage(string intro, IReadOnlyList<RefusedCondition> refused)
         {
-            MessageBox.Show(
-                this,
-                "These strategy conditions could not be read, so they were removed:" +
-                Environment.NewLine + Environment.NewLine + "  • " +
-                string.Join(Environment.NewLine + "  • ", removed.Take(15)) +
-                Environment.NewLine + Environment.NewLine +
-                "Earlier versions applied these strategies to every match, and they still do. " + action,
-                "Policy Conditions", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            string more = refused.Count > 15 ? Environment.NewLine + $"  and {refused.Count - 15} more" : string.Empty;
+            return intro + Environment.NewLine + Environment.NewLine + "  • " +
+                   string.Join(Environment.NewLine + "  • ", refused.Take(15)) + more +
+                   Environment.NewLine + Environment.NewLine +
+                   "To correct one, click Configure… for its filter and edit the strategy, or use Edit JSON. Then save the policy.";
+        }
+
+        // The engine refuses to load a policy with a condition it can't apply, so one is never saved.
+        private bool EnsureConditionsAccepted()
+        {
+            IReadOnlyList<RefusedCondition> refused = RefusedConditions.Find(_policy!);
+            if (refused.Count == 0)
+            {
+                return true;
+            }
+            ShowConditionMessage(ConditionMessage(
+                "This policy was not saved, because the redaction engine can't apply these strategy conditions:", refused));
+            return false;
         }
 
         private void OnSave(object? sender, EventArgs e)
@@ -920,7 +939,7 @@ namespace PhilterDesktop.PolicyEditing
                 return false;
             }
             string json = PolicySerializer.SerializeToJson(_policy);
-            if (!EnsureValid(json))
+            if (!EnsureConditionsAccepted() || !EnsureValid(json))
             {
                 return false;
             }
@@ -967,9 +986,9 @@ namespace PhilterDesktop.PolicyEditing
                 {
                     e.Cancel = true;
                 }
-                else if (choice == DialogResult.Yes)
+                else if (choice == DialogResult.Yes && !SaveCurrent())
                 {
-                    SaveCurrent();
+                    e.Cancel = true; // not saved, so keep the edits open
                 }
             }
             base.OnFormClosing(e);
@@ -1073,11 +1092,15 @@ namespace PhilterDesktop.PolicyEditing
             {
                 return;
             }
+            ImportFrom(dlg.FileName);
+        }
 
+        internal void ImportFrom(string fileName)
+        {
             string text;
             try
             {
-                text = File.ReadAllText(dlg.FileName);
+                text = File.ReadAllText(fileName);
             }
             catch (Exception ex)
             {
@@ -1101,14 +1124,10 @@ namespace PhilterDesktop.PolicyEditing
                 return;
             }
 
-            text = LegacyConditions.RemoveUnparseable(text, out IReadOnlyList<string> removed);
-            if (removed.Count > 0)
-            {
-                ShowRemovedConditions(removed, "The policy will be imported without them.");
-            }
-            PhileasPolicy imported = PolicyLoader.Load(text);
+            // Refused conditions are kept; the editor lists them when it opens the policy below.
+            PhileasPolicy imported = RefusedConditions.Load(text);
             string name = string.IsNullOrWhiteSpace(imported.Name)
-                ? Path.GetFileNameWithoutExtension(dlg.FileName)
+                ? Path.GetFileNameWithoutExtension(fileName)
                 : imported.Name;
 
             if (_repo.FindByName(name) is not null)
@@ -1182,6 +1201,10 @@ namespace PhilterDesktop.PolicyEditing
             if (_repo.FindByName(name) is not null)
             {
                 MessageBox.Show($"A policy named '{name}' already exists.", "Duplicate Policy", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (!EnsureConditionsAccepted())
+            {
                 return;
             }
             _policy.Name = name;

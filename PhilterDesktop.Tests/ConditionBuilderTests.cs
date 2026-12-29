@@ -99,6 +99,48 @@ namespace PhilterDesktop.Tests
             Assert.NotNull(ConditionParser.GetError("type startswith \"SS\""));
         }
 
+        [Fact]
+        public void OperatorLabels_MatchHowTheEngineTreatsCase()
+        {
+            foreach (var op in ConditionBuilder.OperatorsFor(Field("token")))
+            {
+                foreach (string keyword in new[] { "token", "context" })
+                {
+                    string condition = ConditionBuilder.Build(Field(keyword), op, "CASE-1");
+                    bool sameCase = ConditionEvaluator.Evaluate(condition, "CASE-1", "CASE-1", 0.9, "t");
+                    bool otherCase = ConditionEvaluator.Evaluate(condition, "case-1", "case-1", 0.9, "t");
+                    Assert.EndsWith(sameCase == otherCase ? "(ignores case)" : "(case-sensitive)", op.Display);
+                }
+            }
+        }
+
+        [Fact]
+        public void AgeInYears_IsOfferedOnlyOnTheAgeFilter_AndComparesNumbers()
+        {
+            Assert.DoesNotContain(ConditionBuilder.FieldsFor(typeof(SsnFilterStrategy)), f => f.Numeric && f.Keyword == "token");
+            var age = ConditionBuilder.FieldsFor(typeof(AgeFilterStrategy))[0];
+            Assert.Equal("Age in years", age.Display);
+
+            var policy = new PhileasPolicy
+            {
+                Identifiers = new Identifiers
+                {
+                    Age = new Age { Strategies = new() { new() { Strategy = "STATIC_REPLACE", StaticReplacement = "90 or older", Condition = ConditionBuilder.Build(age, Op(age, ">"), "89") } } }
+                }
+            };
+            Assert.Equal("One is 90 or older; one is 45 years old.",
+                new FilterService().Filter(policy, "ctx", 0, "One is 100 years old; one is 45 years old.").FilteredText);
+        }
+
+        [Fact]
+        public void Population_IsOfferedOnlyForZipCodes_BecauseItNeverMatchesAnythingElse()
+        {
+            Assert.Contains(ConditionBuilder.FieldsFor(typeof(ZipCodeFilterStrategy)), f => f.Keyword == "population");
+            Assert.DoesNotContain(ConditionBuilder.FieldsFor(typeof(SsnFilterStrategy)), f => f.Keyword == "population");
+            Assert.DoesNotContain(ConditionBuilder.FieldsFor(typeof(AgeFilterStrategy)), f => f.Keyword == "population");
+            Assert.Equal("SSN 123-45-6789 now.", RedactSsn("population > 1")); // why
+        }
+
         private static string RedactSsn(string condition)
         {
             var policy = new PhileasPolicy

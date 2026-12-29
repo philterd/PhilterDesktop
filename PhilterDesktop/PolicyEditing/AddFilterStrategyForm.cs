@@ -96,7 +96,7 @@ namespace PhilterDesktop.PolicyEditing
         private readonly ComboBox _conditionField = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220, DisplayMember = "Display" };
         private readonly ComboBox _conditionOp = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220, DisplayMember = "Display" };
         private readonly TextBox _conditionVal = new() { Width = 220 };
-        private readonly Label _conditionPreview = new() { AutoSize = true, ForeColor = ModernTheme.SubtleText };
+        private readonly Label _conditionPreview = new() { AutoSize = true, MaximumSize = new Size(440, 0), ForeColor = ModernTheme.SubtleText };
 
         // Preserves an existing condition we couldn't show in the builder (e.g. a chained "and"),
         // unless the user actually edits the builder.
@@ -211,7 +211,7 @@ namespace PhilterDesktop.PolicyEditing
                 strategy.Controls.Add(Indented(panel, 0, 6, bottom: 6));
             }
 
-            _conditionField.Items.AddRange(ConditionBuilder.Fields.Cast<object>().ToArray());
+            _conditionField.Items.AddRange(ConditionBuilder.FieldsFor(_strategy.GetType()).Cast<object>().ToArray());
 
             var conditionGrid = new TableLayoutPanel
             {
@@ -536,9 +536,12 @@ namespace PhilterDesktop.PolicyEditing
 
         private void UpdateConditionPreview()
         {
-            if (!string.IsNullOrEmpty(_unparsedCondition) && !_builderTouched)
+            if (_enableCondition.Checked && !string.IsNullOrEmpty(_unparsedCondition) && !_builderTouched)
             {
-                _conditionPreview.Text = "Current (advanced) condition will be kept: " + _unparsedCondition;
+                string? refused = RefusedConditions.GetError(_strategy.GetType(), _unparsedCondition);
+                _conditionPreview.Text = refused is null
+                    ? "Current (advanced) condition will be kept: " + _unparsedCondition
+                    : RefusedMessage(_unparsedCondition, refused);
                 return;
             }
             if (_enableCondition.Checked &&
@@ -553,13 +556,21 @@ namespace PhilterDesktop.PolicyEditing
             }
         }
 
+        private static string RefusedMessage(string condition, string reason) =>
+            $"The current condition can't be used: {condition}{Environment.NewLine}It {reason}. Choose a new condition, " +
+            "or clear \"Only apply when\" to apply this strategy to every match.";
+
+        internal CheckBox ConditionEnabled => _enableCondition;
+        internal TextBox ConditionValue => _conditionVal;
+        internal string ConditionPreview => _conditionPreview.Text;
+
         private void LoadCondition()
         {
             _loadingCondition = true;
             if (!string.IsNullOrWhiteSpace(_strategy.Condition))
             {
                 _enableCondition.Checked = true;
-                if (ConditionBuilder.TryParse(_strategy.Condition, out var f, out var o, out var v))
+                if (ConditionBuilder.TryParse(_strategy.Condition, ConditionBuilder.FieldsFor(_strategy.GetType()), out var f, out var o, out var v))
                 {
                     _conditionField.SelectedItem = f; // triggers PopulateOperators
                     _conditionOp.SelectedItem = o;
@@ -619,7 +630,11 @@ namespace PhilterDesktop.PolicyEditing
             }
             else if (!string.IsNullOrEmpty(_unparsedCondition) && !_builderTouched)
             {
-                condition = _unparsedCondition; // keep the advanced condition as-is
+                condition = _unparsedCondition; // keep the advanced condition as-is, if the engine accepts it
+                if (RefusedConditions.GetError(_strategy.GetType(), condition) is { } reason)
+                {
+                    return RefusedMessage(condition, reason);
+                }
             }
             else
             {
@@ -630,6 +645,10 @@ namespace PhilterDesktop.PolicyEditing
                 {
                     return $"Enter a plain number for \"{field.Display}\": digits only, with an optional decimal " +
                            "point (for example 0.85). Signs, exponents (1E3), and thousands separators aren't allowed.";
+                }
+                if (!field.Numeric && string.IsNullOrWhiteSpace(value))
+                {
+                    return $"Enter a value for \"{field.Display}\", or clear \"Only apply when\" to apply this strategy to every match.";
                 }
                 if (!field.Numeric && value.Contains('"'))
                 {

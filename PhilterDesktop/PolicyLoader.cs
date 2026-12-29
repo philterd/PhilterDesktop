@@ -32,6 +32,28 @@ namespace PhilterDesktop
             PolicySerializer.DeserializeFromJson(RemoveRetiredFilters(json));
 
         /// <summary>
+        /// Loads a saved policy to redact with no one choosing it (queue, watched folders, command line).
+        /// When the engine refuses it, the error names the policy and says where to correct it. A blank one
+        /// is refused too: read as a policy with no filters, it would redact nothing and still succeed.
+        /// </summary>
+        internal static PhileasPolicy LoadSaved(string name, string? json)
+        {
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                throw new InvalidOperationException($"The policy '{name}' is blank, so it can't be used. Set it up again in the Policy Editor.");
+            }
+            try
+            {
+                return Load(json);
+            }
+            catch (PolicyValidationException ex)
+            {
+                throw new InvalidOperationException(
+                    $"The policy '{name}' can't be used until it's corrected in the Policy Editor. {ex.Message}", ex);
+            }
+        }
+
+        /// <summary>
         /// Returns <paramref name="json"/> without <c>identifiers.stateAbbreviation</c> (unchanged when it
         /// isn't there, or when the text isn't valid JSON).
         /// </summary>

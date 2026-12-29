@@ -80,6 +80,24 @@ namespace PhilterDesktop.Tests
             Assert.DoesNotContain("123-45-6789", await File.ReadAllTextAsync(result.OutputPath!));
         }
 
+        [Theory]
+        [InlineData("", "is blank")]
+        [InlineData("{\"identifiers\":{\"zipCode\":{\"zipCodeFilterStrategies\":[{\"strategy\":\"REDACT\",\"condition\":\"token == 90210\"}]}}}", "Policy Editor")]
+        public async Task ProcessAsync_PolicyThatCantBeUsed_FailsNamingIt_WithoutOutput(string json, string expected)
+        {
+            _policies.Insert(new PolicyEntity { Name = "Clinic", Json = json });
+            string input = Path.Combine(_tempDir, "in.txt");
+            await File.WriteAllTextAsync(input, "SSN 123-45-6789, zip 90210.");
+            var entity = new RedactionQueueEntity { Name = input, Policy = "Clinic", Context = "ctx" };
+
+            QueueRedactionResult result = await QueueProcessor.ProcessAsync(entity, _policies, new SettingsEntity { OutputToOriginalLocation = true }, _filterService);
+
+            Assert.False(result.Success);
+            Assert.Contains("'Clinic'", result.ErrorMessage);
+            Assert.Contains(expected, result.ErrorMessage);
+            Assert.Single(Directory.GetFiles(_tempDir)); // only the input
+        }
+
         [Fact]
         public async Task ProcessAsync_MissingFile_Fails()
         {

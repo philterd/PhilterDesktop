@@ -75,11 +75,14 @@ advanced option for fine-tuning unusual cases; most everyday redaction won't nee
 Turn on **Only apply when** and fill in the builder. You pick:
 
 - **When**: what to test: the *Matched text*, the *Context*, the *Confidence* (how sure the detector
-  is, from 0 to 1), or the *Population*.
+  is, from 0 to 1). The **Zip Code** detector also has *Population* (of the area the ZIP code covers),
+  and the **Age** detector has *Age in years*.
 - **Is**: how to compare. The choices depend on the field: *equals* and *does not equal* are always
   available; *starts with* is offered for the *Matched text* and *Context* fields; and numbers (like
-  *Confidence* and *Population*) add *is greater than*, *is less than*, and so on. Only the comparisons
-  that actually work for the chosen field are shown.
+  *Confidence*, *Population*, and *Age in years*) add *is greater than*, *is less than*, and so on. Only
+  the comparisons that actually work for the chosen field are shown. For text, *equals* and *does not
+  equal* ignore upper and lower case, but *starts with* doesn't: `starts with "CASE-"` matches
+  `CASE-1234` and not `case-1234`.
 - **Value**: what to compare against. For a number, enter plain digits with an optional decimal point
   (for example `0.85`) — signs, exponents, and thousands separators aren't accepted.
 
@@ -88,9 +91,10 @@ As you choose, Philter Desktop shows the exact condition it will use (for exampl
 you pick comparisons and values the redaction engine understands, so a condition can never be silently
 ignored (which would make the strategy apply everywhere instead of only where you intended).
 
-If a policy has a condition the redaction engine can't read (for example, from an older version or an
-imported file), Philter Desktop removes it when you open or import the policy and tells you which ones.
-Those conditions already applied their strategy to every match, so redaction doesn't change.
+If a policy has a condition the redaction engine can't use (for example, from an older version or an
+imported file), nothing can be redacted with that policy until the condition is corrected. When you open
+or import the policy, the Policy Editor lists each one with its detector and the reason. Click
+**Configure…** for that detector and edit the strategy, or use **Edit JSON**, then save the policy.
 
 These examples show the kind of fine-tuning conditions make possible:
 
@@ -99,9 +103,10 @@ These examples show the kind of fine-tuning conditions make possible:
 | Black out a match only when the detector is highly confident | `confidence is greater than 0.8` |
 | Use a gentler strategy on low-confidence guesses | `confidence is less than 0.4` |
 | Redact your internal IDs but leave a sample value used in templates | `matched text does not equal "CASE-0000-00000"` |
-| Apply a strategy only to IDs that use your prefix | `matched text starts with "CASE-"` |
+| Apply a strategy only to IDs that use your prefix, in capitals | `matched text starts with "CASE-"` |
+| Replace ages over 89 with *90 or older* | `age in years is greater than 89` |
 | Redact names only in records that mention a patient | `context starts with "Patient"` |
-| Apply a strategy only to a particular data set | `population equals "EU"` |
+| Apply a strategy only to ZIP codes with few residents | `population is less than 20000` |
 | Leave your own organization's name unredacted | `matched text does not equal "Acme Corporation"` |
 
 ## A few helpful tips

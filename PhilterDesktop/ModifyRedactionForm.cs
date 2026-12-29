@@ -593,7 +593,21 @@ namespace PhilterDesktop
             string output = RedactionService.GetUniqueOutputPath(
                 RedactionService.GetOutputPath(version.SourcePath, _outputToOriginalLocation, _customOutputFolder, _redactedSuffix));
 
-            PhileasPolicy? policy = LoadPolicy(version.Policy);
+            PhileasPolicy? policy;
+            try
+            {
+                policy = LoadPolicyOrThrow(version.Policy);
+            }
+            catch (Exception ex) when (UsesPolicy(version.FileType))
+            {
+                ShowPolicyError(ex.Message + Environment.NewLine + Environment.NewLine +
+                    "No new redacted copy was written, because some text could be left unredacted without the policy.");
+                return;
+            }
+            catch
+            {
+                policy = null; // this file type is redacted from the saved redactions alone
+            }
 
             // Lock the form while the re-redaction runs so the user can't edit spans, switch versions,
             // or close mid-write (which would race the async output).
@@ -741,20 +755,34 @@ namespace PhilterDesktop
             }
         }
 
+        /// <summary>Shows why a version's policy can't be used; tests replace it to read the message.</summary>
+        internal Action<string> ShowPolicyError = text =>
+            MessageBox.Show(text, "Modify Redaction", MessageBoxButtons.OK, MessageBoxIcon.Error);
+
+        // File types where re-redacting also filters text that isn't saved as a redaction (shapes, charts,
+        // comments, headers and footers) or applies policy settings.
+        internal static bool UsesPolicy(string fileType) => fileType.ToLowerInvariant() is ".docx" or ".xlsx" or ".pdf";
+
+        // The named policy, or null when it no longer exists. Throws when it exists but can't be used.
+        private PhileasPolicy? LoadPolicyOrThrow(string name)
+        {
+            PolicyEntity? entity = _policies.FindByName(name);
+            if (entity is null)
+            {
+                return null;
+            }
+            PhileasPolicy policy = PolicyLoader.LoadSaved(name, entity.Json);
+            // Merge the global always-redact/ignore lists like every other redaction path, so a
+            // re-render (e.g. of docx drawings) still enforces them instead of letting terms reappear.
+            GlobalLists.ApplyTerms(policy, GlobalLists.ParseTerms(_globalAlwaysRedact), GlobalLists.ParseTerms(_globalAlwaysIgnore));
+            return policy;
+        }
+
         private PhileasPolicy? LoadPolicy(string name)
         {
             try
             {
-                PolicyEntity? entity = _policies.FindByName(name);
-                if (entity is null)
-                {
-                    return null;
-                }
-                PhileasPolicy policy = PolicyLoader.Load(string.IsNullOrWhiteSpace(entity.Json) ? "{}" : entity.Json);
-                // Merge the global always-redact/ignore lists like every other redaction path, so a
-                // re-render (e.g. of docx drawings) still enforces them instead of letting terms reappear.
-                GlobalLists.ApplyTerms(policy, GlobalLists.ParseTerms(_globalAlwaysRedact), GlobalLists.ParseTerms(_globalAlwaysIgnore));
-                return policy;
+                return LoadPolicyOrThrow(name);
             }
             catch
             {

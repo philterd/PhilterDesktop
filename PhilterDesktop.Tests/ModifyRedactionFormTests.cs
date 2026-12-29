@@ -68,6 +68,43 @@ namespace PhilterDesktop.Tests
             m.Invoke(form, new object[] { busy });
         }
 
+        [Theory]
+        [InlineData(".docx")]
+        [InlineData(".xlsx")]
+        [InlineData(".pdf")]
+        public void Redact_WithAPolicyThatCantBeUsed_SaysWhy_AndWritesNothing(string fileType)
+        {
+            // Text in shapes, charts and comments is filtered again, so without the policy it would be left in.
+            string dir = Directory.CreateTempSubdirectory("mrf-").FullName;
+            try
+            {
+                OnForm(form =>
+                {
+                    string source = Path.Combine(dir, "in" + fileType);
+                    File.WriteAllText(source, "not read");
+                    var policies = (PolicyRepository)Field(form, "_policies");
+                    policies.Insert(new PolicyEntity
+                    {
+                        Name = "Clinic",
+                        Json = "{\"identifiers\":{\"zipCode\":{\"zipCodeFilterStrategies\":[{\"strategy\":\"REDACT\",\"condition\":\"token == 90210\"}]}}}"
+                    });
+                    typeof(ModifyRedactionForm).GetField("_selectedVersion", BindingFlags.Instance | BindingFlags.NonPublic)!
+                        .SetValue(form, new RedactionVersionEntity { SourcePath = source, FileType = fileType, Policy = "Clinic" });
+                    var errors = new List<string>();
+                    form.ShowPolicyError = errors.Add;
+
+                    typeof(ModifyRedactionForm).GetMethod("OnRedact", BindingFlags.Instance | BindingFlags.NonPublic)!
+                        .Invoke(form, new object?[] { null, EventArgs.Empty });
+
+                    string error = Assert.Single(errors);
+                    Assert.Contains("'Clinic'", error);
+                    Assert.Contains("No new redacted copy was written", error);
+                    Assert.Single(Directory.GetFiles(dir)); // only the source
+                });
+            }
+            finally { Directory.Delete(dir, recursive: true); }
+        }
+
         [Fact]
         public void HasNoAcceptButton_SoEnterCannotTriggerRedact()
         {

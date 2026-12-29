@@ -15,6 +15,7 @@
  */
 
 using System.Text.RegularExpressions;
+using Phileas.Policy.Filters.Strategies;
 
 namespace PhilterDesktop.PolicyEditing
 {
@@ -41,6 +42,20 @@ namespace PhilterDesktop.PolicyEditing
             new ConditionField("Population", "population", Numeric: true, AllowsPrefix: false),
         };
 
+        // On the age filter only, the engine compares "token" with an unquoted number as the age in years.
+        private static readonly ConditionField AgeInYears = new("Age in years", "token", Numeric: true, AllowsPrefix: false);
+
+        // "population" is looked up by ZIP code, so on any other filter it never matches and the strategy
+        // would leave every value unredacted.
+        private static readonly IReadOnlyList<ConditionField> CommonFields = Fields.Where(f => f.Keyword != "population").ToList();
+        private static readonly IReadOnlyList<ConditionField> AgeFields = new[] { AgeInYears }.Concat(CommonFields).ToList();
+
+        /// <summary>The fields to offer for a type of strategy. A condition on another field is kept as advanced.</summary>
+        public static IReadOnlyList<ConditionField> FieldsFor(Type strategyType) =>
+            typeof(AgeFilterStrategy).IsAssignableFrom(strategyType) ? AgeFields
+            : typeof(ZipCodeFilterStrategy).IsAssignableFrom(strategyType) ? Fields
+            : CommonFields;
+
         public static readonly IReadOnlyList<ConditionOperator> EqualityOperators = new[]
         {
             new ConditionOperator("equals", "=="),
@@ -49,9 +64,9 @@ namespace PhilterDesktop.PolicyEditing
 
         public static readonly IReadOnlyList<ConditionOperator> TextOperators = new[]
         {
-            new ConditionOperator("equals", "=="),
-            new ConditionOperator("does not equal", "!="),
-            new ConditionOperator("starts with", "startswith"),
+            new ConditionOperator("equals (ignores case)", "=="),
+            new ConditionOperator("does not equal (ignores case)", "!="),
+            new ConditionOperator("starts with (case-sensitive)", "startswith"),
         };
 
         public static readonly IReadOnlyList<ConditionOperator> NumberOperators = new[]
@@ -93,8 +108,13 @@ namespace PhilterDesktop.PolicyEditing
         /// <summary>
         /// Parses a single condition back into field/operator/value for editing. Returns false for an
         /// empty, chained ("and"), or otherwise unrecognized condition so the caller can fall back.
+        /// An unquoted number compared with the matched text is an age when <paramref name="fields"/> offers
+        /// one; otherwise it's read as text, which is how it's then written back.
         /// </summary>
-        public static bool TryParse(string? condition, out ConditionField field, out ConditionOperator op, out string value)
+        public static bool TryParse(string? condition, out ConditionField field, out ConditionOperator op, out string value) =>
+            TryParse(condition, Fields, out field, out op, out value);
+
+        public static bool TryParse(string? condition, IReadOnlyList<ConditionField> fields, out ConditionField field, out ConditionOperator op, out string value)
         {
             field = Fields[0];
             op = TextOperators[0];
@@ -111,7 +131,10 @@ namespace PhilterDesktop.PolicyEditing
                 return false;
             }
 
-            ConditionField? f = Fields.FirstOrDefault(x => x.Keyword == m.Groups["field"].Value);
+            string raw = m.Groups["value"].Value;
+            bool quoted = raw[0] == '"';
+            List<ConditionField> named = fields.Where(x => x.Keyword == m.Groups["field"].Value).ToList();
+            ConditionField? f = named.FirstOrDefault(x => x.Numeric != quoted) ?? named.FirstOrDefault();
             if (f is null)
             {
                 return false;
@@ -123,8 +146,7 @@ namespace PhilterDesktop.PolicyEditing
                 return false;
             }
 
-            string raw = m.Groups["value"].Value;
-            value = raw.Length >= 2 && raw[0] == '"' && raw[^1] == '"' ? raw[1..^1] : raw;
+            value = quoted ? raw[1..^1] : raw;
             field = f;
             op = o;
             return true;

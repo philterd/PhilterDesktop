@@ -28,10 +28,18 @@ All notable changes to Philter Desktop are recorded here, newest first.
   *Passport*.
 - **Changed:** custom identifiers are replaced with `{{{REDACTED-id}}}` by default instead of
   `{{{REDACTED-identifier}}}`.
-- **Changed:** a strategy condition that compares text with a number that has no quotation marks, such as
-  `token == 90210` on **Zip Code**, is no longer accepted, and redaction fails for a policy that has one.
-  To fix it, open the policy in the Policy Editor, which removes the condition, and save it. The strategy
-  then applies to every match; to keep the condition, add it again as `token == "90210"`.
+- **Changed:** strategy conditions on the matched text or context treat upper and lower case differently,
+  so a policy that uses them can redact different values than before. *Starts with* is now case-sensitive:
+  `starts with "CASE-"` no longer matches *case-1234*. *Equals* and *does not equal* now ignore case.
+  Review policies with these conditions.
+- **Changed:** some strategy conditions are no longer accepted, such as `token == 90210` on **Zip Code**
+  (a number without quotation marks) or `token > "89"`. They can only come from an imported policy or
+  edited JSON. Redaction fails for a policy that has one. The Policy Editor opens it and lists
+  each condition to correct, and no longer removes them for you.
+- **New:** a strategy condition on the **Age** filter can compare the **Age in years**, for example to
+  replace ages over 89 with *90 or older*.
+- **Changed:** **Population** is offered in strategy conditions only for **Zip Code**. On other filters it
+  never matched, so the strategy left every value unredacted. Review policies that use it elsewhere.
 
 - **Improved:** document path fields show the end of a long path, so the file name stays visible.
 
@@ -41,6 +49,11 @@ All notable changes to Philter Desktop are recorded here, newest first.
 - **Fixed:** Modify Redaction no longer redacts the wrong text in a plain text (`.txt`) or CSV file that
   has changed since it was redacted, which left the original values readable. As for Word documents, it
   lists the redactions that no longer match and writes no new copy.
+- **Fixed:** Modify Redaction no longer writes a new Word, Excel, or PDF copy when the policy can't be
+  used, which could leave text in shapes, charts, comments, headers, and footers unredacted. It shows the
+  reason instead.
+- **Fixed:** a strategy condition on the matched text or context needs a value. An empty *equals* value
+  never matched, so the strategy left every value unredacted.
 - **Fixed:** the **Legal court filing** template now turns on the EIN and ITIN detectors, so a new
   policy created from it redacts taxpayer identification numbers, not only Social Security numbers.
   Policies already created from the template are unchanged — if you use one for court filings, turn

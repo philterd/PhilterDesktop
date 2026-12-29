@@ -100,6 +100,34 @@ namespace PhilterDesktop.Tests
         }
 
         [Fact]
+        public async Task Watcher_PolicyWithARefusedCondition_ReportsAnErrorNamingThePolicy()
+        {
+            _policyRepo.Insert(new PolicyEntity
+            {
+                Name = "Clinic",
+                Json = "{\"identifiers\":{\"zipCode\":{\"zipCodeFilterStrategies\":[{\"strategy\":\"REDACT\",\"condition\":\"token == 90210\"}]}}}"
+            });
+            string watched = Path.Combine(_root, "refused");
+            string output = Path.Combine(_root, "refused-out");
+            Directory.CreateDirectory(watched);
+            await File.WriteAllTextAsync(Path.Combine(watched, "doc.txt"), "Zip 90210.");
+            WatchedFolderEntity folder = Folder(watched, output);
+            folder.Policy = "Clinic";
+            folder.Notify = true;
+            var processed = new TaskCompletionSource<WatchedFileProcessedEventArgs>();
+
+            using var watcher = new FolderWatcherService(_policyRepo, loggingEnabled: false, logRepository: _logRepo);
+            watcher.FileProcessed += (_, e) => processed.TrySetResult(e);
+            watcher.Restart(new[] { folder });
+            WatchedFileProcessedEventArgs result = await processed.Task.WaitAsync(TimeSpan.FromSeconds(15));
+
+            Assert.False(result.Success);
+            Assert.Contains("'Clinic'", result.ErrorMessage);
+            Assert.Equal(1, _logRepo.CountByLevels(folder.Id, "Error")); // shown on the folder even with notifications off
+            Assert.False(File.Exists(Path.Combine(output, "doc_redacted-draft.txt")));
+        }
+
+        [Fact]
         public async Task Watcher_RedactsNewFile_AfterStart()
         {
             string watched = Path.Combine(_root, "watched2");
