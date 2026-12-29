@@ -202,6 +202,15 @@ documents stay on your computer. It uses the on-device names model instead of a 
 strategy with a generator uses its fallback strategy. The Policy Editor lists the ignored settings when
 you open or import such a policy. Check that it still redacts what you need.
 
+### Policies with unrecognized options
+
+An imported policy can have a strategy option that Philter Desktop doesn't recognize, often a misspelling
+such as `maskChar` for `maskCharacter`. The option has no effect, so the strategy may leave more text visible
+than its author intended. The policy still works, and the Policy Editor names each one when you open or import
+it. Set the option you need, then save the policy. If the option is on a **Date** strategy, the policy can't
+be imported, and a saved one can't redact anything until you correct it, because real dates could be left in. **Edit JSON** doesn't save a policy with an unrecognized
+option.
+
 ## Detecting names with on-device AI
 
 Names, and other entities that depend on context, are handled on the **PhEye** tab. PhEye models are

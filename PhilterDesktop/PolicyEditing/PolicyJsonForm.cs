@@ -149,6 +149,13 @@ namespace PhilterDesktop.PolicyEditing
                     index);
             }
 
+            // Someone is typing these, so name them instead of quietly removing them as for a saved policy.
+            if (StrategyKeys.FindUnknown(text) is { Count: > 0 } unknown)
+            {
+                return Fail("These strategy options aren't recognized. Correct or remove them:" + Bullets(unknown));
+            }
+            text = StrategyKeys.Correct(text);
+
             PolicyValidationResult schema = PolicyValidator.Validate(text);
             if (!schema.IsValid)
             {

@@ -31,14 +31,22 @@ namespace PhilterDesktop
         /// Loads a policy to redact with, ignoring filters the engine has removed and any server it names
         /// (see <see cref="OnDevicePolicy"/>).
         /// </summary>
-        internal static PhileasPolicy Load(string json) => OnDevicePolicy.Enforce(LoadForEditing(json));
+        internal static PhileasPolicy Load(string json) => OnDevicePolicy.Enforce(PolicySerializer.DeserializeFromJson(Clean(json)));
 
         /// <summary>
         /// Loads a policy to edit and save, keeping settings that are ignored when redacting. Never redact
         /// with it.
         /// </summary>
         internal static PhileasPolicy LoadForEditing(string json) =>
-            PolicySerializer.DeserializeFromJson(RemoveRetiredFilters(json));
+            PolicySerializer.DeserializeFromJson(Clean(json, forEditing: true));
+
+        /// <summary>
+        /// Returns the policy without the parts that have no effect and that the engine refuses, or will: removed
+        /// filters and unknown strategy options (see <see cref="StrategyKeys"/> for what
+        /// <paramref name="forEditing"/> adds).
+        /// </summary>
+        internal static string Clean(string json, bool forEditing = false) =>
+            StrategyKeys.Correct(RemoveRetiredFilters(json), forEditing);
 
         /// <summary>
         /// Loads a saved policy to redact with no one choosing it (queue, watched folders, command line).

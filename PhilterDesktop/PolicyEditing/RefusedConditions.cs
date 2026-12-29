@@ -57,7 +57,7 @@ namespace PhilterDesktop.PolicyEditing
             catch (PolicyValidationException)
             {
                 var conditions = new Dictionary<string, string>(StringComparer.Ordinal);
-                JsonNode? root = JsonNode.Parse(PolicyLoader.RemoveRetiredFilters(json));
+                JsonNode? root = JsonNode.Parse(PolicyLoader.Clean(json, forEditing: true));
                 SetAside(root, conditions);
                 if (conditions.Count == 0)
                 {

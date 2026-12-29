@@ -903,6 +903,14 @@ namespace PhilterDesktop.PolicyEditing
                 ShowPolicyNotice(StateAbbreviationMessage + Environment.NewLine + Environment.NewLine +
                     "Save the policy to stop seeing this message.");
             }
+            IReadOnlyList<string> unknown = StrategyKeys.FindUnknown(entity.Json);
+            if (unknown.Count > 0)
+            {
+                bool refusedUntilSaved = StrategyKeys.FindUnknown(PolicyLoader.Clean(entity.Json)).Count > 0;
+                ShowPolicyNotice(StrategyKeys.Message(unknown) + Environment.NewLine + Environment.NewLine +
+                    "Saving the policy removes the unrecognized ones and stops this message." +
+                    (refusedUntilSaved ? " Until then, this policy can't redact anything." : string.Empty));
+            }
         }
 
         private static readonly string StateAbbreviationMessage =
@@ -1131,7 +1139,8 @@ namespace PhilterDesktop.PolicyEditing
 
             // Only import a file that's a valid policy for this engine's schema.
             bool usedStateAbbreviation = PolicyLoader.UsesStateAbbreviation(text);
-            text = PolicyLoader.RemoveRetiredFilters(text);
+            IReadOnlyList<string> unknownOptions = StrategyKeys.FindUnknown(text);
+            text = PolicyLoader.Clean(text);
             PolicyValidationResult validation = PolicyValidator.Validate(text);
             if (!validation.IsValid)
             {
@@ -1172,6 +1181,10 @@ namespace PhilterDesktop.PolicyEditing
             if (usedStateAbbreviation)
             {
                 ShowPolicyNotice(StateAbbreviationMessage); // stored without it, so opening it doesn't say so
+            }
+            if (unknownOptions.Count > 0)
+            {
+                ShowPolicyNotice(StrategyKeys.Message(unknownOptions)); // likewise
             }
         }
 
