@@ -167,7 +167,7 @@ namespace PhilterDesktop.PolicyEditing
         {
             ShowPhEyeDialog = dlg => dlg.ShowDialog(this);
             ShowJsonDialog = dlg => dlg.ShowDialog(this);
-            ShowIgnoredSettings = text => MessageBox.Show(this, text, "Policy Editor", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            ShowPolicyNotice = text => MessageBox.Show(this, text, "Policy Editor", MessageBoxButtons.OK, MessageBoxIcon.Information);
             ShowConditionMessage = text => MessageBox.Show(this, text, "Policy Conditions", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             _repo = repo;
             _watchedFolders = watchedFolders;
@@ -896,12 +896,23 @@ namespace PhilterDesktop.PolicyEditing
             IReadOnlyList<string> ignored = OnDevicePolicy.Ignored(_policy);
             if (ignored.Count > 0)
             {
-                ShowIgnoredSettings(OnDevicePolicy.Message(ignored));
+                ShowPolicyNotice(OnDevicePolicy.Message(ignored));
+            }
+            if (PolicyLoader.UsesStateAbbreviation(entity.Json))
+            {
+                ShowPolicyNotice(StateAbbreviationMessage + Environment.NewLine + Environment.NewLine +
+                    "Save the policy to stop seeing this message.");
             }
         }
 
-        /// <summary>Says which server settings are ignored when redacting; tests replace it to read it.</summary>
-        internal Action<string> ShowIgnoredSettings;
+        private static readonly string StateAbbreviationMessage =
+            "This policy used the State Abbreviation filter, which was removed because it also matched common " +
+            "words such as \"or\" and \"in\". Two-letter state codes such as TX are no longer redacted." +
+            Environment.NewLine + Environment.NewLine +
+            "Check that the policy still redacts what you need. To redact the codes, add a custom identifier for them.";
+
+        /// <summary>Says what in an opened policy is ignored or was removed; tests replace it to read it.</summary>
+        internal Action<string> ShowPolicyNotice;
 
         /// <summary>Shows a message about refused strategy conditions; tests replace it to read it.</summary>
         internal Action<string> ShowConditionMessage;
@@ -1119,6 +1130,7 @@ namespace PhilterDesktop.PolicyEditing
             }
 
             // Only import a file that's a valid policy for this engine's schema.
+            bool usedStateAbbreviation = PolicyLoader.UsesStateAbbreviation(text);
             text = PolicyLoader.RemoveRetiredFilters(text);
             PolicyValidationResult validation = PolicyValidator.Validate(text);
             if (!validation.IsValid)
@@ -1157,6 +1169,10 @@ namespace PhilterDesktop.PolicyEditing
             imported.Name = name;
             _repo.Insert(new PolicyEntity { Name = name, Json = PolicySerializer.SerializeToJson(imported) });
             ReloadPolicyList(name);
+            if (usedStateAbbreviation)
+            {
+                ShowPolicyNotice(StateAbbreviationMessage); // stored without it, so opening it doesn't say so
+            }
         }
 
         // Opens the current policy, including unsaved edits, as JSON. Saving there stores the checked

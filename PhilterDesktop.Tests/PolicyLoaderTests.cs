@@ -14,8 +14,12 @@
  * limitations under the License.
  */
 
+using System.Reflection;
+using LiteDB;
 using Phileas.Policy;
 using Phileas.Services;
+using PhilterData;
+using PhilterDesktop.PolicyEditing;
 using Xunit;
 
 namespace PhilterDesktop.Tests
@@ -46,5 +50,59 @@ namespace PhilterDesktop.Tests
         [InlineData("""{ "identifiers": { "state": {} } }""")]
         public void RemoveRetiredFilters_LeavesOtherTextUnchanged(string json) =>
             Assert.Same(json, PolicyLoader.RemoveRetiredFilters(json));
+
+        [Theory]
+        [InlineData("""{"identifiers":{"stateAbbreviation":{}}}""", true)]
+        [InlineData("""{"identifiers":{"stateAbbreviation":{"enabled":true}}}""", true)]
+        [InlineData("""{"identifiers":{"stateAbbreviation":{"enabled":false}}}""", false)]
+        [InlineData("""{"identifiers":{"stateAbbreviation":null}}""", false)]
+        [InlineData("""{"identifiers":{"state":{}}}""", false)]
+        [InlineData("not json", false)]
+        [InlineData("", false)]
+        public void UsesStateAbbreviation_OnlyWhenItsOn(string json, bool expected) =>
+            Assert.Equal(expected, PolicyLoader.UsesStateAbbreviation(json));
+
+        [Fact]
+        public void PolicyEditor_SaysStateAbbreviationWasRemoved_UntilThePolicyIsSaved()
+        {
+            const string old = """{"identifiers":{"stateAbbreviation":{},"ssn":{}}}""";
+            string file = Path.Combine(Path.GetTempPath(), $"old-{Guid.NewGuid():N}.json");
+            File.WriteAllText(file, old);
+            try
+            {
+                DpiLayoutTests.Sta(() =>
+                {
+                    using var db = new LiteDatabase(new MemoryStream());
+                    var policies = new PolicyRepository(db);
+                    policies.Insert(new PolicyEntity { Name = "Clinic", Json = old });
+                    List<string> Open(Action<PolicyEditorForm>? then = null)
+                    {
+                        var messages = new List<string>();
+                        using var form = new PolicyEditorForm(policies)
+                        {
+                            StartPosition = FormStartPosition.Manual,
+                            Location = new System.Drawing.Point(-32000, -32000),
+                            ShowInTaskbar = false,
+                            ShowPolicyNotice = messages.Add
+                        };
+                        form.Show();
+                        then?.Invoke(form);
+                        form.Close();
+                        return messages;
+                    }
+
+                    Assert.Contains("State Abbreviation", Assert.Single(Open()));
+                    Assert.Single(Open(form => Assert.True((bool)typeof(PolicyEditorForm)
+                        .GetMethod("SaveCurrent", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(form, null)!)));
+                    Assert.Contains("ssn", policies.FindByName("Clinic")!.Json);
+                    Assert.Empty(Open()); // saved without the filter
+
+                    string imported = Assert.Single(Open(form => form.ImportFrom(file)));
+                    Assert.Contains("State Abbreviation", imported);
+                    Assert.DoesNotContain("Save the policy", imported);
+                });
+            }
+            finally { File.Delete(file); }
+        }
     }
 }

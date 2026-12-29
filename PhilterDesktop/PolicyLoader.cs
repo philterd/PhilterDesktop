@@ -85,5 +85,28 @@ namespace PhilterDesktop
                 return json; // malformed or duplicate keys: let the engine report it
             }
         }
+
+        /// <summary>
+        /// Whether a policy has the State Abbreviation filter turned on, so removing it changes what the
+        /// policy redacts.
+        /// </summary>
+        internal static bool UsesStateAbbreviation(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                return false;
+            }
+            try
+            {
+                return JsonNode.Parse(json) is JsonObject root
+                    && root["identifiers"] is JsonObject identifiers
+                    && identifiers["stateAbbreviation"] is JsonObject filter
+                    && !(filter["enabled"] is JsonValue enabled && enabled.TryGetValue(out bool on) && !on);
+            }
+            catch (Exception ex) when (ex is JsonException or ArgumentException)
+            {
+                return false;
+            }
+        }
     }
 }

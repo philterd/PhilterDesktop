@@ -178,7 +178,7 @@ namespace PhilterDesktop.Tests
                     StartPosition = FormStartPosition.Manual,
                     Location = new System.Drawing.Point(-32000, -32000),
                     ShowInTaskbar = false,
-                    ShowIgnoredSettings = messages.Add
+                    ShowPolicyNotice = messages.Add
                 };
                 form.Show();
                 Assert.Empty(messages); // the default policy names no server
