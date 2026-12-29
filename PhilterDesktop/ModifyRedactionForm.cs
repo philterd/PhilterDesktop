@@ -665,7 +665,7 @@ namespace PhilterDesktop
                 {
                     return null;
                 }
-                PhileasPolicy policy = PolicySerializer.DeserializeFromJson(string.IsNullOrWhiteSpace(entity.Json) ? "{}" : entity.Json);
+                PhileasPolicy policy = PolicyLoader.Load(string.IsNullOrWhiteSpace(entity.Json) ? "{}" : entity.Json);
                 // Merge the global always-redact/ignore lists like every other redaction path, so a
                 // re-render (e.g. of docx drawings) still enforces them instead of letting terms reappear.
                 GlobalLists.ApplyTerms(policy, GlobalLists.ParseTerms(_globalAlwaysRedact), GlobalLists.ParseTerms(_globalAlwaysIgnore));

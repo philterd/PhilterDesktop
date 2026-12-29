@@ -97,7 +97,7 @@ namespace PhilterDesktop
                 // Time the whole operation end-to-end (redact + verify) for this file.
                 var stopwatch = System.Diagnostics.Stopwatch.StartNew();
 
-                var policy = PolicySerializer.DeserializeFromJson(policyEntity.Json);
+                var policy = PolicyLoader.Load(policyEntity.Json);
                 GlobalLists.Apply(policy, settings); // global always-redact/ignore on top of every policy
 
                 // If names are requested but the model isn't installed, RedactFileAsync's PhEyeModel.Prepare

@@ -66,6 +66,21 @@ namespace PhilterDesktop.Tests
         }
 
         [Fact]
+        public async Task ProcessAsync_PolicyWithRemovedStateAbbreviationFilter_StillRedacts()
+        {
+            _policies.Insert(new PolicyEntity { Name = "p", Json = "{\"identifiers\":{\"stateAbbreviation\":{},\"ssn\":{}}}" });
+            string input = Path.Combine(_tempDir, "old-policy.txt");
+            await File.WriteAllTextAsync(input, "SSN 123-45-6789 in TX.");
+            var settings = new SettingsEntity { OutputToOriginalLocation = true };
+            var entity = new RedactionQueueEntity { Name = input, Policy = "p", Context = "ctx" };
+
+            QueueRedactionResult result = await QueueProcessor.ProcessAsync(entity, _policies, settings, _filterService);
+
+            Assert.True(result.Success, result.ErrorMessage);
+            Assert.DoesNotContain("123-45-6789", await File.ReadAllTextAsync(result.OutputPath!));
+        }
+
+        [Fact]
         public async Task ProcessAsync_MissingFile_Fails()
         {
             _policies.Insert(new PolicyEntity { Name = "p", Json = "{}" });

@@ -18,11 +18,28 @@ All notable changes to Philter Desktop are recorded here, newest first.
   accept it again, without waiting for a new release. It learns of the new version from the update check.
   **Help → About → View licenses** links to it too.
 
+- **Removed:** the **State Abbreviation** filter, which also matched common words such as *or* and *in*.
+  Policies that use it keep working without it, so two-letter state codes such as *TX* are no longer
+  redacted. If you relied on it, review those policies; a policy that used only this filter now redacts
+  nothing. To redact the codes, add a custom identifier for them.
+- **New:** medical filters for **Medical Record Number**, **Health Plan Member Id**, **MBI**, **NPI**,
+  **DEA Number**, and **Device Identifier**. They are off in existing policies.
+- **Changed:** passport numbers other than nine-digit ones are redacted only near a word such as
+  *Passport*.
+- **Changed:** custom identifiers are replaced with `{{{REDACTED-id}}}` by default instead of
+  `{{{REDACTED-identifier}}}`.
+- **Changed:** a strategy condition that compares text with a number that has no quotation marks, such as
+  `token == 90210` on **Zip Code**, is no longer accepted, and redaction fails for a policy that has one.
+  To fix it, open the policy in the Policy Editor, which removes the condition, and save it. The strategy
+  then applies to every match; to keep the condition, add it again as `token == "90210"`.
+
 - **Improved:** document path fields show the end of a long path, so the file name stays visible.
 
 - **Fixed:** with OCR on, redaction boxes on scanned PDFs could leave part of the text visible. A
   character next to punctuation, such as the last digit of *987654321012;*, could stay uncovered, and on
   a slightly tilted scan boxes could land beside the text. Boxes now cover the text with a small margin.
+
+- **Internal:** updated to the Phileas 1.9.0 redaction engine.
 
 ## 1.4.0 — 2026-11-17
 

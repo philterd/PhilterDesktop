@@ -3107,7 +3107,7 @@ namespace PhilterDesktop
             else
             {
                 PolicyEntity? policyEntity = _policyRepository.FindByName(latest.Policy);
-                policy = PolicySerializer.DeserializeFromJson(
+                policy = PolicyLoader.Load(
                     string.IsNullOrWhiteSpace(policyEntity?.Json) ? "{}" : policyEntity!.Json);
             }
             GlobalLists.Apply(policy, _settingsRepository.GetSettings());

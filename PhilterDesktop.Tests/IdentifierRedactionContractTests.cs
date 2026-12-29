@@ -64,12 +64,17 @@ namespace PhilterDesktop.Tests
             new Case("PhoneNumberExtension", i => i.PhoneNumberExtension = new PhoneNumberExtension(), "Call ext. 1234", "ext. 1234"),
             new Case("Itin", i => i.Itin = new Itin(), "ITIN 912-70-1234 filed.", "912-70-1234"),
             new Case("Ssn", i => i.Ssn = new Ssn(), "SSN 123-45-6789 filed.", "123-45-6789"),
-            new Case("StateAbbreviation", i => i.StateAbbreviation = new StateAbbreviation(), "Austin, TX 78701", "TX"),
             new Case("StreetAddress", i => i.StreetAddress = new StreetAddress(), "Lives at 123 Main Street.", "123 Main Street"),
             new Case("TrackingNumber", i => i.TrackingNumber = new TrackingNumber(), "UPS: 1Z12345E0205271688", "1Z12345E0205271688"),
             new Case("Url", i => i.Url = new Url(), "Visit https://www.example.com for details.", "https://www.example.com"),
             new Case("Vin", i => i.Vin = new Vin(), "VIN: 1HGBH41JXMN109186", "1HGBH41JXMN109186"),
             new Case("ZipCode", i => i.ZipCode = new ZipCode(), "ZIP: 90210", "90210"),
+            new Case("MedicalRecordNumber", i => i.MedicalRecordNumber = new MedicalRecordNumber(), "MRN: 12345678 on file.", "12345678"),
+            new Case("HealthPlanMemberId", i => i.HealthPlanMemberId = new HealthPlanMemberId(), "Member ID: ABC123456789 active.", "ABC123456789"),
+            new Case("Mbi", i => i.Mbi = new Mbi(), "MBI: 1EG4-TE5-MK73 on file.", "1EG4-TE5-MK73"),
+            new Case("Npi", i => i.Npi = new Npi(), "NPI: 1234567893 billed.", "1234567893"),
+            new Case("DeaNumber", i => i.DeaNumber = new DeaNumber(), "DEA: AB1234563 on file.", "AB1234563"),
+            new Case("DeviceIdentifier", i => i.DeviceIdentifier = new DeviceIdentifier(), "Pump S/N: 48213377 implanted.", "48213377"),
 
             // Dictionary / gazetteer filters (exact members of the bundled lists).
             new Case("City", i => i.City = new City(), "Lived in Washington.", "Washington"),

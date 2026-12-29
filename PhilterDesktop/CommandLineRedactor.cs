@@ -208,7 +208,7 @@ namespace PhilterDesktop
         }
 
         private static PhileasPolicy DeserializePolicy(string json) =>
-            PolicySerializer.DeserializeFromJson(string.IsNullOrWhiteSpace(json) ? "{}" : json);
+            PolicyLoader.Load(string.IsNullOrWhiteSpace(json) ? "{}" : json);
 
         private static bool IsDefault(string name) => string.Equals(name, DefaultName, StringComparison.OrdinalIgnoreCase);
 
