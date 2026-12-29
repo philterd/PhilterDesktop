@@ -58,9 +58,9 @@ namespace PhilterDesktop
             new PolicyTemplate(
                 "legal-court-filing",
                 "Legal court filing (template)",
-                "Targets personal data commonly redacted in court filings: names, Social Security numbers, " +
-                "dates, and financial account numbers (credit card, bank routing, IBAN). A starting point " +
-                "for e-discovery and filing redaction.",
+                "Targets personal data commonly redacted in court filings: names, taxpayer identification " +
+                "numbers (Social Security numbers, EINs, and ITINs), dates, and financial account numbers " +
+                "(credit card, bank routing, IBAN). A starting point for e-discovery and filing redaction.",
                 BuildLegalCourtFiling),
 
             new PolicyTemplate(
@@ -107,6 +107,8 @@ namespace PhilterDesktop
                 Identifiers = new Identifiers
                 {
                     Ssn = new Ssn(),
+                    Ein = new Ein(),
+                    Itin = new Itin(),
                     Date = new Date(),
                     CreditCard = new CreditCard(),
                     BankRoutingNumber = new BankRoutingNumber(),
