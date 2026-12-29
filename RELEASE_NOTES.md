@@ -51,11 +51,9 @@ All notable changes to Philter Desktop are recorded here, newest first.
   lists the redactions that no longer match and writes no new copy.
 - **Fixed:** Modify Redaction no longer writes a new Word, Excel, or PDF copy when the policy can't be
   used, which could leave some text unredacted. It shows the reason instead.
-- **Fixed:** Modify Redaction didn't use the on-device model for name detection, which the **default**
-  policy turns on. For a Word document with shapes or charts, or an Excel workbook with comments, headers,
-  footers, or charts, it tried to send that text to port 8080 on the same computer. Usually it then
-  stopped with an error. If another program answered there, that program received the text. If the model
-  isn't installed, it now warns that names won't be checked for and asks before writing a copy.
+- **Fixed:** Modify Redaction could try to send text from Word shapes and charts, or Excel comments,
+  headers, footers, and charts, to port 8080 on the same computer. Name detection now stays on-device, and
+  you're warned if its model is missing.
 - **Fixed:** after **New Version** in Modify Redaction, redacting one worksheet of an Excel workbook that
   has several could leave the listed values readable. The new version didn't remember which worksheet was
   redacted. Copies written that way before this release may still show those values: open the version,
@@ -65,11 +63,8 @@ All notable changes to Philter Desktop are recorded here, newest first.
 - **Fixed:** **Check for Leftover PII**, **Using the same policy**, shows an error when that policy was
   deleted. Before, it looked for nothing and could report the copy as clean. If Modify Redaction made the
   copy with a replacement policy, the check uses that one.
-- **Fixed:** an imported policy, or one edited as JSON, could make Philter Desktop send text from your
-  documents to a server the policy named. A replacement **generator** (Ollama) received the values found
-  by the strategies that used it. Philter Desktop now ignores generators, and those strategies use their
-  fallback strategy instead. A remote PhEye address is always ignored too. The Policy Editor lists the
-  ignored settings when it opens such a policy.
+- **Fixed:** an imported or hand-edited policy could send text from your documents to a server it named.
+  Philter Desktop now ignores those settings, and the Policy Editor lists them.
 - **Fixed:** Modify Redaction asks for another policy when the one a Word, Excel, or PDF document was
   redacted with has been deleted. Before, it wrote a new copy without a policy, which could leave text
   unredacted in Word shapes and charts and in Excel comments, headers, footers, and charts, and drop a
