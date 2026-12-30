@@ -20,8 +20,8 @@ Desktop, you do not need any of this**: download the official, signed installer 
 - **Windows 10 or 11**, 64-bit (Intel/AMD or ARM).
 - The **[.NET 10.0 SDK](https://dotnet.microsoft.com/download)** or later.
 - **Visual Studio 2022** (17.12 or later) is optional; the `dotnet` command line is enough.
-- To build the setup installer as well: **[Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 or
-  later**, with `ISCC.exe` on your `PATH` or in its default install location.
+- To build the setup installer as well: **[Inno Setup](https://jrsoftware.org/isinfo.php) 7**,
+  with `ISCC.exe` in its default install location or on your `PATH`.
 
 The redaction engine, [Phileas](https://github.com/philterd/phileas-dotnet), is consumed as the
 `Philterd.Phileas` NuGet package, so there is nothing else to clone or build first.

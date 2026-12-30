@@ -10,12 +10,16 @@
 ; stored once rather than per arch.
 ;
 ; Build:  see Installer\build-setup.ps1  (publishes both RIDs, then compiles this script with ISCC).
-; Requires Inno Setup 6.3+ (for the x64compatible / arm64 architecture identifiers).
+; Requires Inno Setup 7.
 
 #define AppName "Philter Desktop"
 #define Publisher "Philterd, LLC"
 #define AppExe "PhilterDesktop.exe"
 #define AppUrl "https://philterd.ai"
+
+#if Ver < EncodeVer(7, 0, 0)
+  #error Inno Setup 7 is required.
+#endif
 
 ; Overridable on the ISCC command line: /DAppVersion=1.2.3 and /DPublishDirX64 /DPublishDirArm64.
 #ifndef AppVersion
@@ -210,7 +214,7 @@ begin
   if not LicenseFileGiven then
     exit;
   Dest := MachineLicensePath('');
-  if ForceDirectories(ExtractFileDir(Dest)) and FileCopy(LicenseFileParam, Dest, False) then
+  if ForceDirectories(ExtractFileDir(Dest)) and CopyFile(LicenseFileParam, Dest, False) then
     Log('Copied the license file to ' + Dest)
   else
   begin

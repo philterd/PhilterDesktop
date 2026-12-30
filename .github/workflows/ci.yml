@@ -61,11 +61,20 @@ jobs:
           Write-Host "Testable-layer line coverage: $pct% (threshold 80%)"
           if ($rate -lt 0.80) { Write-Error "Coverage $pct% is below the 80% threshold."; exit 1 }
 
-      # Inno Setup is needed to compile the installer; it isn't preinstalled on the runner.
-      # Chocolatey is available on windows-latest and installs ISCC to its standard location,
-      # which build-setup.ps1 discovers automatically.
-      - name: Install Inno Setup
-        run: choco install innosetup --no-progress -y
+      # The installer needs Inno Setup 7. The runner has version 6, and Chocolatey doesn't offer 7, so this
+      # installs the official release. To update it, change the version and the hash together.
+      - name: Install Inno Setup 7
+        shell: pwsh
+        run: |
+          $version = '7.1.1'
+          $sha256 = '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0'
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup.exe'
+          $tag = 'is-' + $version.Replace('.', '_')
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/$tag/innosetup-$version-x64.exe" -OutFile $setup
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash
+          if ($hash -ne $sha256) { throw "Inno Setup $version has SHA-256 $hash, expected $sha256." }
+          $process = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/ALLUSERS' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Installing Inno Setup failed with exit code $($process.ExitCode)." }
 
       # Publish the app (self-contained) and compile the installer using the same script used for
       # releases. It publishes BOTH architectures and packages them into one installer; the win-arm64

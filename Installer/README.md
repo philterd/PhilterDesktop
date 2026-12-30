@@ -43,7 +43,7 @@ build reads it back from the published exe and names the output
 `PhilterDesktop-Setup-<version>.exe` (so it always matches what the app's About dialog and update
 check report). Pass `-Version 1.2.3` only to override it for a one-off build.
 
-Requires **Inno Setup 6.3+** (`ISCC.exe` on PATH or in the default install location). The setup
+Requires **Inno Setup 7** (`ISCC.exe` in the default install location or on PATH). The setup
 `.exe` is written to `Installer\Output\`.
 
 > If running `.ps1` files is blocked on your machine, invoke it as

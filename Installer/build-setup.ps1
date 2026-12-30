@@ -390,17 +390,21 @@ $selfContained = if ($FrameworkDependent) { 'false' } else { 'true' }
 
 # Locate the Inno Setup compiler (ISCC.exe) once, up front, so a missing compiler fails fast before
 # any (slow) publish work.
-$iscc = (Get-Command iscc.exe -ErrorAction SilentlyContinue).Source
+$iscc = @(
+    "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
+    "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
+    (Get-Command iscc.exe -ErrorAction SilentlyContinue).Source) |
+    Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 if (-not $iscc) {
-    foreach ($candidate in @(
-        "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
-        "$env:ProgramFiles\Inno Setup 6\ISCC.exe")) {
-        if (Test-Path $candidate) { $iscc = $candidate; break }
-    }
+    throw "ISCC.exe not found. Install Inno Setup 7 from https://jrsoftware.org/isdl.php (or add its ISCC to PATH)."
 }
-if (-not $iscc) {
-    throw "ISCC.exe not found. Install Inno Setup 6.3+ from https://jrsoftware.org/isdl.php (or add ISCC to PATH)."
+# One on PATH may be another version. The first line of the help names it (--version needs 7.1). The rest goes
+# to the error stream, which would stop the script here.
+$isccBanner = & { $ErrorActionPreference = 'Continue'; & $iscc '/?' 2>$null } | Select-Object -First 1
+if ($isccBanner -notmatch '^Inno Setup 7\b') {
+    throw "Inno Setup 7 is required, but $iscc is another version. Install it from https://jrsoftware.org/isdl.php."
 }
+Write-Host "Using $iscc"
 
 $outputDir = Join-Path $PSScriptRoot 'Output'
 $publishDirs = @{}
