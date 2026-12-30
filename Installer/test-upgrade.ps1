@@ -218,11 +218,27 @@ function Get-Redacted([string]$Name) {
 $retiredSettings = @('RegexMatchTimeoutSeconds') # 1.5.0
 
 function Compare-Data($Before, $After) {
+    # 1.5.0 moved a policy's description into the policy. True when that is the only change.
+    function Test-DescriptionMoved($Old, $New) {
+        if (-not $Old['Description'] -or $New['Description']) { return $false }
+        try {
+            # The values are JSON text, and a policy is JSON text inside that.
+            $was = $Old['Json'] | ConvertFrom-Json | ConvertFrom-Json
+            $now = $New['Json'] | ConvertFrom-Json | ConvertFrom-Json
+            if ($now.metadata.description -cne ($Old['Description'] | ConvertFrom-Json)) { return $false }
+            $now.metadata.PSObject.Properties.Remove('description')
+            if (-not @($now.metadata.PSObject.Properties).Count) { $now.PSObject.Properties.Remove('metadata') }
+            ($was | ConvertTo-Json -Depth 50 -Compress) -ceq ($now | ConvertTo-Json -Depth 50 -Compress)
+        }
+        catch { $false }
+    }
     foreach ($key in ($Before.Keys | Sort-Object)) {
         $old = $Before[$key]
         $label = if ($old['Name']) { "$key ($($old['Name']))" } else { $key }
         if (-not $After.ContainsKey($key)) { "Lost: $label"; continue }
+        $moved = $key -like 'policies *' -and (Test-DescriptionMoved $old $After[$key])
         foreach ($field in $old.Keys) {
+            if ($moved -and $field -in 'Description', 'Json') { continue }
             # Changes whenever settings are saved.
             if ($field -eq 'LastModified') { continue }
             # The database leaves out empty values, so a missing field is one that was cleared.

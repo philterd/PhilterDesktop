@@ -64,6 +64,28 @@ namespace PhilterDesktop.Tests
             Assert.Equal(new[] { "done" }, output);
         }
 
+        // 1.5.0 moves a policy's description into the policy. Anything else that changed is still reported.
+        [Theory]
+        [InlineData("""{"metadata":{"description":"it's mine"}}""", null)]
+        [InlineData("""{"metadata":{"description":"other"}}""", "Changed,Lost")]
+        [InlineData("""{"metadata":{"description":"it's mine","more":1}}""", "Changed,Lost")]
+        [InlineData("{}", "Changed,Lost")]
+        public void MovedDescription_IsNotLost(string added, string? problems)
+        {
+            string Stored(string policy) => System.Text.Json.JsonSerializer.Serialize(policy).Replace("'", "''");
+            const string filters = "\"identifiers\":{\"ssn\":{\"a\":[1]}}";
+            string before = "{" + filters + "}";
+            string after = added == "{}" ? "{\"identifiers\":{}}" : "{" + filters + "," + added[1..];
+
+            string[] output = RunCompare($$"""
+                $before = @{ 'policies 1' = @{ Name = '"mine"'; Description = '"it''s mine"'; Json = '{{Stored(before)}}' } }
+                $after = @{ 'policies 1' = @{ Name = '"mine"'; Json = '{{Stored(after)}}' } }
+                """);
+
+            Assert.Equal(problems, output.Length == 1 ? null
+                : string.Join(",", output[..^1].Select(l => l.Split(' ')[1].TrimEnd(':')).Order(StringComparer.Ordinal)));
+        }
+
         [Fact]
         public void MissingSetupFile_Fails()
         {

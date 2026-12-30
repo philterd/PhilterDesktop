@@ -46,10 +46,10 @@ namespace PhilterData
         public string Json { get; set; } = "{\"Identifiers\": {}}";
 
         /// <summary>
-        /// A free-text description to help the user understand what the policy is for. Editor-only
-        /// metadata — not part of the engine policy JSON and not used during redaction.
+        /// The description as versions before 1.5.0 saved it. It is now in <see cref="Json"/>
+        /// (see <see cref="PhilterDesktop.PolicyDescription"/>), and this is null once it has been moved there.
         /// </summary>
-        public string Description { get; set; } = string.Empty;
+        public string? Description { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }

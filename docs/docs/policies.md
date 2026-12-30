@@ -111,9 +111,9 @@ always check your redacted documents.
 
 Just below the toolbar is a **Description** box. Use it to note what the policy is for, for example
 *"Client intake forms: removes SSNs, dates of birth, and contact details."* The description helps you
-and your colleagues recognize the policy later; it has **no effect on redaction**. It is saved with the
-policy inside Philter Desktop, but is **not** included when you **Export** a policy to a file (the
-exported file contains only the engine's policy definition).
+and your colleagues recognize the policy later; it has **no effect on redaction**. It is part of the
+policy, so an **exported** file includes it and **Import** brings it back. Anyone you give the file to can read
+it, so keep private details out of it.
 
 ## Saving your work
 

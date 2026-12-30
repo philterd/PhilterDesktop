@@ -345,10 +345,11 @@ namespace PhilterDesktop.Tests
         [Fact]
         public void Editor_Save_StoresTheJson_AndReloads() => WithEditor(SsnPolicy, (editor, repo) =>
         {
-            Field<TextBox>(editor, "_description").Text = "Tax returns";
+            Field<TextBox>(editor, "_description").Text = "A client's tax returns";
             editor.ShowJsonDialog = dlg =>
             {
-                Json(dlg).Text = "{ \"identifiers\": { \"emailAddress\": {} } }";
+                Assert.Contains("\"description\": \"A client's tax returns\"", Json(dlg).Text);
+                Json(dlg).Text = "{ \"metadata\": { \"description\": \"Bank statements\" }, \"identifiers\": { \"emailAddress\": {} } }";
                 typeof(PolicyJsonForm).GetMethod("OnSave", Flags)!.Invoke(dlg, new object?[] { null, EventArgs.Empty });
                 return dlg.DialogResult;
             };
@@ -359,7 +360,8 @@ namespace PhilterDesktop.Tests
             PhileasPolicy saved = PolicySerializer.DeserializeFromJson(stored.Json);
             Assert.NotNull(saved.Identifiers.EmailAddress);
             Assert.Null(saved.Identifiers.Ssn);
-            Assert.Equal("Tax returns", stored.Description);
+            Assert.Equal("Bank statements", PolicyDescription.Get(saved));
+            Assert.Equal("Bank statements", Field<TextBox>(editor, "_description").Text);
             Assert.NotNull(Policy(editor).Identifiers.EmailAddress); // the editor shows the new policy
             Assert.Null(Policy(editor).Identifiers.Ssn);
             Assert.False((bool)typeof(PolicyEditorForm).GetField("_dirty", Flags)!.GetValue(editor)!);

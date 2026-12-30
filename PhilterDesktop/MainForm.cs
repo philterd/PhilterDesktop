@@ -169,6 +169,8 @@ namespace PhilterDesktop
                 }
             }
 
+            PolicyDescription.MoveSaved(_policyRepository);
+
             // Insert default context.
             if (_contextRepository.FindByName("default") == null)
             {

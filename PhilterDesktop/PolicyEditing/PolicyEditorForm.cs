@@ -16,6 +16,7 @@
 
 using System.Collections;
 using System.Reflection;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using Phileas.Policy;
 using Phileas.Policy.Filters;
@@ -158,6 +159,7 @@ namespace PhilterDesktop.PolicyEditing
             Padding = new Padding(8, 4, 8, 2)
         };
         private readonly Label _descLabel = new() { Text = "Description:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 6, 0) };
+        private string _shownDescription = string.Empty; // what the box held when the policy was opened
         private readonly TextBox _description = new() { Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = Padding.Empty };
 
         private readonly List<Action> _loaders = new();
@@ -879,7 +881,13 @@ namespace PhilterDesktop.PolicyEditing
             FilterStrategyDefaults.MaterializeMissing(_policy);
 
             _loading = true;
-            _description.Text = entity.Description ?? string.Empty;
+            // An earlier version's description that couldn't be moved into the policy.
+            if (!string.IsNullOrWhiteSpace(entity.Description))
+            {
+                PolicyDescription.Set(_policy, entity.Description);
+            }
+            // The box has one line, but an imported description can have more.
+            _description.Text = _shownDescription = PolicyDescription.Get(_policy).ReplaceLineEndings(" ");
             foreach (Action loader in _loaders)
             {
                 loader();
@@ -969,16 +977,27 @@ namespace PhilterDesktop.PolicyEditing
             {
                 return false;
             }
-            string json = PolicySerializer.SerializeToJson(_policy);
+            string json = CurrentJson();
             if (!EnsureConditionsAccepted() || !EnsureValid(json))
             {
                 return false;
             }
             entity.Json = json;
-            entity.Description = _description.Text;
+            entity.Description = null;
             _repo.Update(entity);
             _dirty = false;
             return true;
+        }
+
+        // The policy as edited, with the description from its box. An unchanged one keeps any line breaks.
+        private string CurrentJson()
+        {
+            if (_description.Text != _shownDescription)
+            {
+                PolicyDescription.Set(_policy!, _description.Text);
+                _shownDescription = _description.Text;
+            }
+            return PolicySerializer.SerializeToJson(_policy!);
         }
 
         // A policy must validate against the engine's PhiSQL policy schema before it can be saved,
@@ -1062,12 +1081,14 @@ namespace PhilterDesktop.PolicyEditing
 
             // Templates are built to be schema-valid, but validate anyway so we never persist a policy
             // the engine would reject.
-            string json = picker.SelectedTemplate.BuildJson();
+            PhileasPolicy template = PolicyLoader.LoadForEditing(picker.SelectedTemplate.BuildJson());
+            PolicyDescription.Set(template, picker.SelectedTemplate.Description);
+            string json = PolicySerializer.SerializeToJson(template);
             if (!EnsureValid(json))
             {
                 return;
             }
-            _repo.Insert(new PolicyEntity { Name = name, Json = json, Description = picker.SelectedTemplate.Description });
+            _repo.Insert(new PolicyEntity { Name = name, Json = json });
             ReloadPolicyList(name);
         }
 
@@ -1100,9 +1121,14 @@ namespace PhilterDesktop.PolicyEditing
             {
                 return;
             }
+            ExportTo(dlg.FileName);
+        }
+
+        internal void ExportTo(string fileName)
+        {
             try
             {
-                File.WriteAllText(dlg.FileName, PrettyJson(PolicySerializer.SerializeToJson(_policy)));
+                File.WriteAllText(fileName, PrettyJson(CurrentJson()));
             }
             catch (Exception ex)
             {
@@ -1192,14 +1218,14 @@ namespace PhilterDesktop.PolicyEditing
         }
 
         // Opens the current policy, including unsaved edits, as JSON. Saving there stores the checked
-        // JSON (with the description) and reloads the editor from it.
+        // JSON, which includes the description, and reloads the editor from it.
         private void OnEditJson(object? sender, EventArgs e)
         {
             if (_policy is null || _currentPolicyName is null)
             {
                 return;
             }
-            using var dlg = new PolicyJsonForm(PrettyJson(PolicySerializer.SerializeToJson(_policy)), _currentPolicyName);
+            using var dlg = new PolicyJsonForm(PrettyJson(CurrentJson()), _currentPolicyName);
             if (ShowJsonDialog(dlg) != DialogResult.OK || dlg.ResultJson is null)
             {
                 return;
@@ -1210,7 +1236,7 @@ namespace PhilterDesktop.PolicyEditing
                 return;
             }
             entity.Json = dlg.ResultJson;
-            entity.Description = _description.Text;
+            entity.Description = null;
             _repo.Update(entity);
             LoadSelectedPolicy();
         }
@@ -1220,7 +1246,11 @@ namespace PhilterDesktop.PolicyEditing
             try
             {
                 using JsonDocument doc = JsonDocument.Parse(json);
-                return JsonSerializer.Serialize(doc.RootElement, new JsonSerializerOptions { WriteIndented = true });
+                return JsonSerializer.Serialize(doc.RootElement, new JsonSerializerOptions
+                {
+                    WriteIndented = true,
+                    Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping // "client's", not "client\u0027s"
+                });
             }
             catch
             {
@@ -1249,12 +1279,12 @@ namespace PhilterDesktop.PolicyEditing
                 return;
             }
             _policy.Name = name;
-            string json = PolicySerializer.SerializeToJson(_policy);
+            string json = CurrentJson();
             if (!EnsureValid(json))
             {
                 return;
             }
-            _repo.Insert(new PolicyEntity { Name = name, Json = json, Description = _description.Text });
+            _repo.Insert(new PolicyEntity { Name = name, Json = json });
             ReloadPolicyList(name);
         }
 
