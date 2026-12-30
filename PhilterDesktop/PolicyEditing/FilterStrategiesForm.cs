@@ -36,6 +36,8 @@ namespace PhilterDesktop.PolicyEditing
         private readonly List<(TextBox Box, string Shown, FilterOptionToggle Toggle)> _optionLists = new();
         private readonly List<(Label Label, IReadOnlyList<FilterOptionChoice> Choices)> _choiceDescriptions = new();
         private FlowLayoutPanel? _optionsPanel;
+        private FlowLayoutPanel _sideButtons = null!;
+        private FlowLayoutPanel _bottomButtons = null!;
         private const int CheckOptionHeight = 46;
         private const int ChoiceOptionHeight = 150;
         private const int ListOptionHeight = 116;
@@ -135,26 +137,31 @@ namespace PhilterDesktop.PolicyEditing
             FitTo(Screen.FromControl(this).WorkingArea);
         }
 
+        protected override void OnDpiChanged(DpiChangedEventArgs e)
+        {
+            base.OnDpiChanged(e);
+            FitTo(Screen.FromControl(this).WorkingArea);
+        }
+
         /// <summary>
         /// Keeps OK and Cancel on a small or scaled-up screen: the options scroll when the window can't be tall
         /// enough for them.
         /// </summary>
         internal void FitTo(Rectangle area)
         {
-            int over = Height - area.Height;
-            if (over <= 0)
+            if (Height > area.Height)
             {
-                return;
+                MinimumSize = new Size(MinimumSize.Width, Math.Min(MinimumSize.Height, area.Height));
+                Height = area.Height;
+                Top = Math.Max(area.Top, Math.Min(Top, area.Bottom - Height));
             }
-            // The strategies list gives up what it can first, down to the smallest size the window allows.
-            int fromOptions = Math.Max(0, MinimumSize.Height - area.Height);
             if (_optionsPanel is not null)
             {
-                _optionsPanel.Height = Math.Max(LogicalToDeviceUnits(80), _optionsPanel.Height - fromOptions);
+                // The strategies list gives up height first, down to what the buttons beside it need.
+                int buttons = _sideButtons.Padding.Vertical + _sideButtons.Controls.Cast<Control>().Sum(b => b.Height + b.Margin.Vertical);
+                int room = ClientSize.Height - _bottomButtons.Height - buttons;
+                _optionsPanel.Height = Math.Min(_optionsPanel.Height, Math.Max(LogicalToDeviceUnits(80), room));
             }
-            MinimumSize = new Size(MinimumSize.Width, Math.Min(MinimumSize.Height, area.Height));
-            Height = area.Height;
-            Top = Math.Max(area.Top, Math.Min(Top, area.Bottom - Height));
         }
 
         /// <summary>Copies the current option checkbox states into their toggles. Invoked when the user
@@ -198,10 +205,10 @@ namespace PhilterDesktop.PolicyEditing
 
         private void BuildLayout()
         {
-            var buttons = new FlowLayoutPanel { Dock = DockStyle.Right, FlowDirection = FlowDirection.TopDown, Width = 112, Padding = new Padding(8) };
+            FlowLayoutPanel buttons = _sideButtons = new() { Dock = DockStyle.Right, FlowDirection = FlowDirection.TopDown, WrapContents = false, Width = 112, Padding = new Padding(8) };
             buttons.Controls.AddRange(new Control[] { _new, _edit, _remove });
 
-            var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, Height = 58, Padding = new Padding(8) };
+            FlowLayoutPanel bottom = _bottomButtons = new() { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, Height = 58, Padding = new Padding(8) };
             bottom.Controls.AddRange(new Control[] { _cancel, _ok });
 
             var listPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
