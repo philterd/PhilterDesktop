@@ -152,7 +152,7 @@ namespace PhilterDesktop
                 string context = _contextCombo.Text;
                 string text = _originalText;
 
-                TextFilterResult result = await Task.Run(() => _filterService.Filter(policy, context, 0, text));
+                TextFilterResult result = await Task.Run(() => _filterService.FilterAll(policy, context, text));
                 _spans = result.Spans
                     .Where(s => s.CharacterStart >= 0 && s.CharacterEnd <= _originalText.Length && s.CharacterEnd > s.CharacterStart)
                     .OrderBy(s => s.CharacterStart)

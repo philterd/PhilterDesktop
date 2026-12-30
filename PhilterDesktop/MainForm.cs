@@ -2869,12 +2869,6 @@ namespace PhilterDesktop
                     : VerificationDisplay(entity))
             };
 
-            // For a failed document, show why so the user isn't left guessing.
-            if (!string.IsNullOrEmpty(entity.ErrorMessage))
-            {
-                rows.Add(("Why it failed", entity.ErrorMessage));
-            }
-
             // Offer the explanation export from the Details dialog too, but only when there's a
             // completed redaction to explain.
             Action<IWin32Window>? export = latest is not null ? owner => ExportExplanationFor(owner, id) : null;
@@ -2886,7 +2880,7 @@ namespace PhilterDesktop
                     Links.DiffuseUrl("details"))
                 : null;
 
-            using var details = new RedactionDetailsForm($"Details — {Path.GetFileName(source)}", rows, export, diffuse);
+            using var details = new RedactionDetailsForm($"Details — {Path.GetFileName(source)}", rows, export, diffuse, RedactionDetailsForm.ReasonsFor(entity));
             details.ShowDialog(this);
         }
 
@@ -2993,18 +2987,20 @@ namespace PhilterDesktop
         internal static void ResetVerification(RedactionQueueEntity entity)
         {
             entity.VerificationStatus = "NotRun";
+            entity.VerificationError = string.Empty;
             entity.VerificationFindingCount = 0;
             entity.VerificationCheckedAt = null;
         }
 
         // Copies a verification outcome onto the queue entity (does not persist; the caller saves).
-        private static void ApplyVerificationFields(RedactionQueueEntity entity, VerificationOutcome? outcome)
+        internal static void ApplyVerificationFields(RedactionQueueEntity entity, VerificationOutcome? outcome)
         {
             if (outcome is null)
             {
                 return;
             }
             entity.VerificationStatus = outcome.Status.ToString();
+            entity.VerificationError = outcome.Status == VerificationStatus.Error ? outcome.Error ?? string.Empty : string.Empty;
             entity.VerificationFindingCount = outcome.Count;
             entity.VerificationCheckedAt = DateTime.UtcNow;
         }

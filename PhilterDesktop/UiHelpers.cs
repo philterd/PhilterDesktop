@@ -185,7 +185,7 @@ namespace PhilterDesktop
             // Problems we already explained with a ready-made, friendly message — use it as-is rather
             // than wrapping it in generic open/save guidance. Covers password-protected/corrupt documents
             // and the OCR page-cap limit.
-            if (ex is DocumentLoadException or OcrPageLimitExceededException)
+            if (ex is DocumentLoadException or OcrPageLimitExceededException or PatternTimeoutException)
             {
                 return ex.Message;
             }

@@ -178,7 +178,7 @@ namespace PhilterDesktop
             GlobalLists.Apply(policy, _settings); // global always-redact/ignore on top of every policy
             PhEyeModel.Prepare(policy);
             string context = _contextCombo.Text;
-            return text => _filterService.Filter(policy, context, 0, text);
+            return text => _filterService.FilterAll(policy, context, text);
         }
 
         // A policy and context must both be selected before the redacted file can be written.

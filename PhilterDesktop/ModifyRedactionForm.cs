@@ -952,10 +952,15 @@ namespace PhilterDesktop
             string worksheet = _versions.WorksheetFor(version);
 
             // Verify() mutates the policy it's given (PhEyeModel.Prepare), so each pass gets its own copy.
-            var redacted = RedactionVerifier.Verify(source, normalPolicy, ctx, filterService,
-                sourcePath: source, worksheet: worksheet).Residuals;
-            var everything = RedactionVerifier.Verify(source, loweredPolicy, ctx, filterService,
-                sourcePath: source, worksheet: worksheet).Residuals;
+            IReadOnlyList<RedactionSpanEntity> Detect(PhileasPolicy policy)
+            {
+                VerificationOutcome outcome = RedactionVerifier.Verify(source, policy, ctx, filterService,
+                    sourcePath: source, worksheet: worksheet);
+                // Otherwise a scan that couldn't finish would say there are no candidates.
+                return outcome.Status == VerificationStatus.Error ? throw new InvalidOperationException(outcome.Error) : outcome.Residuals;
+            }
+            var redacted = Detect(normalPolicy);
+            var everything = Detect(loweredPolicy);
 
             var redactedKeys = redacted.Select(SpanKey).ToHashSet();
             return everything

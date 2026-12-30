@@ -300,7 +300,7 @@ namespace PhilterDesktop
                 List<RedactionSpanEntity> docxSpans = await Task.Run(() => OfficeSpanMapping.ToEntities(WordDocumentRedactor.Redact(
                     inputPath,
                     outputPath,
-                    text => filterService.Filter(policy, context, 0, text),
+                    text => filterService.FilterAll(policy, context, text),
                     highlight,
                     redactOfficeHeadersFooters,
                     redactOfficeCharts,
@@ -318,7 +318,7 @@ namespace PhilterDesktop
                 return await Task.Run(() => EmailRedactor.Redact(
                     inputPath,
                     outputPath,
-                    text => filterService.Filter(policy, context, 0, text),
+                    text => filterService.FilterAll(policy, context, text),
                     scrubEmailHeaders,
                     removeCommonEmailHeaders,
                     removeEmailDateHeader,
@@ -332,7 +332,7 @@ namespace PhilterDesktop
                 return await Task.Run(() => RtfRedactor.Redact(
                     inputPath,
                     outputPath,
-                    text => filterService.Filter(policy, context, 0, text)));
+                    text => filterService.FilterAll(policy, context, text)));
             }
 
             if (extension == ".xlsx")
@@ -342,7 +342,7 @@ namespace PhilterDesktop
                 List<RedactionSpanEntity> xlsxSpans = await Task.Run(() => OfficeSpanMapping.ToEntities(XlsxRedactor.Redact(
                     inputPath,
                     outputPath,
-                    text => filterService.Filter(policy, context, 0, text),
+                    text => filterService.FilterAll(policy, context, text),
                     fullyRedactedColumns,
                     worksheet,
                     redactOfficeHeadersFooters,
@@ -365,7 +365,7 @@ namespace PhilterDesktop
                 return await Task.Run(() => CsvRedactor.Redact(
                     inputPath,
                     outputPath,
-                    text => filterService.Filter(policy, context, 0, text),
+                    text => filterService.FilterAll(policy, context, text),
                     fullyRedactedColumns));
             }
 
@@ -391,12 +391,12 @@ namespace PhilterDesktop
             {
                 List<Span> streamed = await Task.Run(() =>
                     TextStreamRedactor.Redact(inputPath, outputPath,
-                        t => filterService.Filter(policy, context, 0, t), textEncoding));
+                        t => filterService.FilterAll(policy, context, t), textEncoding));
                 return MapTextSpans(streamed);
             }
 
             string text = await File.ReadAllTextAsync(inputPath);
-            TextFilterResult textResult = await Task.Run(() => filterService.Filter(policy, context, 0, text));
+            TextFilterResult textResult = await Task.Run(() => filterService.FilterAll(policy, context, text));
             await SafeOutput.WriteTextAsync(outputPath, textResult.FilteredText, textEncoding);
             return MapTextSpans(textResult.Spans);
         }
@@ -440,7 +440,7 @@ namespace PhilterDesktop
                 case ".docx":
                     Func<string, TextFilterResult>? docxDrawingFilter = SavedRedactionFilter.Wrap(policy is null
                         ? null
-                        : text => filterService.Filter(policy, string.Empty, 0, text), spans);
+                        : text => filterService.FilterAll(policy, string.Empty, text), spans);
                     await Task.Run(() =>
                     {
                         // Re-anchor saved spans to the source's current text, and refuse (before writing
@@ -473,7 +473,7 @@ namespace PhilterDesktop
                     // them via the policy filter as Modify re-renders the output.
                     Func<string, TextFilterResult>? xlsxFilter = SavedRedactionFilter.Wrap(policy is null
                         ? null
-                        : text => filterService.Filter(policy, string.Empty, 0, text), spans);
+                        : text => filterService.FilterAll(policy, string.Empty, text), spans);
                     await Task.Run(() => EnsureWorksheetExists(sourcePath, worksheet));
                     await Task.Run(() => XlsxRedactor.ApplySpans(sourcePath, outputPath, OfficeSpanMapping.ToOfficeSpans(spans), worksheet, xlsxFilter, redactOfficeHeadersFooters, redactOfficeCharts, redactCachedFormulaValues, redactPivotCaches, removeUninspectableEmbeddedObjects));
                     if (wordScrub.HasFlag(WordScrubOptions.Metadata))
@@ -670,7 +670,7 @@ namespace PhilterDesktop
             }
 
             BinaryDocumentFilterResult result = await Task.Run(() =>
-                new PdfFilterService(filterService, pdfExtractor).Filter(policy, context, input, MimeType.ApplicationPdf));
+                filterService.FilterPdf(policy, context, input, pdfExtractor));
             return (result.Document, MapPdfSpans(result.Spans));
         }
 

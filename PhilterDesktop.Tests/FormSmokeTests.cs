@@ -315,6 +315,48 @@ namespace PhilterDesktop.Tests
             _ = f.Handle;
         });
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void RedactionDetailsForm_ShowsEachReasonInFull(bool withLink) => Sta(() =>
+        {
+            var entity = new RedactionQueueEntity { ErrorMessage = string.Join(" ", Enumerable.Repeat("The file could not be saved.", 8)) };
+            string checkFailed = string.Join(" ", Enumerable.Repeat("A detection pattern took too long.", 8));
+            MainForm.ApplyVerificationFields(entity, new VerificationOutcome { Status = VerificationStatus.Error, Error = checkFailed });
+            using var f = new RedactionDetailsForm("Details", new List<(string, string)> { ("Status", "Failed") },
+                relatedLink: withLink ? ("Related", "https://example.com") : null, reasons: RedactionDetailsForm.ReasonsFor(entity))
+            {
+                StartPosition = FormStartPosition.Manual,
+                Location = new System.Drawing.Point(-32000, -32000),
+                ShowInTaskbar = false
+            };
+            f.Show();
+            Application.DoEvents();
+
+            TextBox[] boxes = f.Controls.OfType<TextBox>().ToArray();
+            Assert.Equal(new[] { entity.ErrorMessage, checkFailed }, boxes.Select(b => b.Text));
+            Assert.Equal(new[] { "Why it failed", "Why the leftover check failed" }, boxes.Select(b => b.AccessibleName));
+            Assert.All(boxes, b => Assert.True(b.GetPositionFromCharIndex(b.TextLength - 1).Y + b.Font.Height <= b.ClientSize.Height, "the end isn't visible"));
+            LayoutAudit.AssertClean(LayoutAudit.Audit(f));
+            Control[] shown = f.Controls.Cast<Control>().Where(c => c.Visible).ToArray();
+            Assert.All(shown, a => Assert.DoesNotContain(shown, b => a != b && a.Bounds.IntersectsWith(b.Bounds)));
+        });
+
+        [Fact]
+        public void LeftoverCheckReason_GoesAwayWithTheFailedCheck()
+        {
+            var entity = new RedactionQueueEntity();
+            var failed = new VerificationOutcome { Status = VerificationStatus.Error, Error = "why" };
+            MainForm.ApplyVerificationFields(entity, failed);
+            Assert.Single(RedactionDetailsForm.ReasonsFor(entity));
+            MainForm.ApplyVerificationFields(entity, new VerificationOutcome { Status = VerificationStatus.Clean });
+            Assert.Equal(string.Empty, entity.VerificationError);
+            MainForm.ApplyVerificationFields(entity, failed);
+            MainForm.ResetVerification(entity);
+            Assert.Equal(string.Empty, entity.VerificationError);
+            Assert.Empty(RedactionDetailsForm.ReasonsFor(entity));
+        }
+
         [Fact]
         public void UpdateAvailableForm_Constructs() => Sta(() =>
         {

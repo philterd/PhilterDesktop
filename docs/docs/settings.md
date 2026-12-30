@@ -327,10 +327,10 @@ computer's memory.
   [custom-identifier](policies.md#redacting-your-own-special-identifiers-custom-identifiers) regular
   expressions, which may also arrive in a policy someone shared with you. A badly written or overly
   complex pattern can take an extremely long time on certain text, which would otherwise make redaction
-  appear to hang. This limit aborts any single pattern that runs longer than the chosen number of
-  seconds: that document reports an error (so you know to fix the pattern) instead of freezing. The
-  default of 5 seconds is far more than a normal pattern ever needs; raise it only if a genuinely huge
-  document needs more time.
+  appear to hang. A detection pattern that runs too long is stopped, and that document **fails** with a
+  message that says which custom identifier to fix, because the pattern could have left information
+  readable. Detection patterns have a fixed limit of 1 second for each piece of text searched, which this
+  setting doesn't change. It covers only patterns that have no limit of their own.
 
 ## Security tab: protecting your stored information
 

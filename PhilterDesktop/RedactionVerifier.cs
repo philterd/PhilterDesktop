@@ -92,7 +92,7 @@ namespace PhilterDesktop
             {
                 // Match the redaction detection setup (e.g. inject the on-device name-detection model).
                 PhEyeModel.Prepare(policy);
-                TextFilterResult Filter(string text) => filterService.Filter(policy, context, 0, text);
+                TextFilterResult Filter(string text) => filterService.FilterAll(policy, context, text);
 
                 string ext = Path.GetExtension(outputPath).ToLowerInvariant();
                 List<RedactionSpanEntity> residuals = ext switch
@@ -203,8 +203,7 @@ namespace PhilterDesktop
             string outputPath, PhileasPolicy policy, string context, FilterService filterService)
         {
             byte[] bytes = File.ReadAllBytes(outputPath);
-            BinaryDocumentFilterResult result = new PdfFilterService(filterService)
-                .Filter(policy, context, bytes, MimeType.ApplicationPdf);
+            BinaryDocumentFilterResult result = filterService.FilterPdf(policy, context, bytes);
             return MapPdfSpans(result.Spans);
         }
 

@@ -63,8 +63,8 @@ result needs review (for example, residual PII may remain, or names weren't chec
 model isn't installed). Hover the row for a short explanation, and check the **Leftovers** column.
 
 If a document shows **Failed**, Philter Desktop records the reason. **Hover over the failed row** to
-see it in a pop-up, or right-click the row and choose **View Details…**, where the reason appears as a
-**"Why it failed"** line. The reasons are in plain language, for example: *"'report.docx' is open in
+see it in a pop-up, or right-click the row and choose **View Details…**, where the full reason
+appears below the list, under **"Why it failed"**. The reasons are in plain language, for example: *"'report.docx' is open in
 another program (such as Microsoft Word), so it can't be redacted. Close it and try again."*
 
 Once you've fixed the cause (closed the file, freed up disk space, raised a limit in Settings, and so
@@ -478,7 +478,8 @@ Each document's most recent result is shown in the **Leftovers** column of the q
 see at a glance which finished documents need attention. **Names not checked** means the document was
 redacted but on-device name detection wasn't available (the model isn't installed), so person names may
 remain; review it. The same result, with the time it was checked, also appears in **View Details**
-(right-click a document). Running **Check for Leftover PII** again refreshes it.
+(right-click a document). For **Check failed**, it also says why. Running **Check for Leftover PII** again
+refreshes it.
 
 The leftover check reads the **written output**, not an in-memory copy, so it also catches any problem
 in how a particular format was saved. Like everything else in Philter Desktop, it runs **entirely on

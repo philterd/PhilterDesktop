@@ -24,6 +24,7 @@ namespace PhilterDesktop
     {
         private readonly ToolStripMenuItem _copyItem;
         private Action<IWin32Window>? _exportExplanation;
+        private IReadOnlyList<(string Heading, string Text)> _reasons = Array.Empty<(string, string)>();
 
         /// <summary>Parameterless constructor (required by the Windows Forms designer).</summary>
         public RedactionDetailsForm()
@@ -93,11 +94,14 @@ namespace PhilterDesktop
         /// When supplied, a single quiet link line is shown above the buttons (used to point at a
         /// related Philterd offering). The caller decides the text and the (already-tagged) URL.
         /// </param>
+        /// <param name="reasons">Why something failed, each shown in full below the list.</param>
         public RedactionDetailsForm(string title, IReadOnlyList<(string Label, string Value)> rows,
             Action<IWin32Window>? exportExplanation = null,
-            (string Text, string Url)? relatedLink = null)
+            (string Text, string Url)? relatedLink = null,
+            IReadOnlyList<(string Heading, string Text)>? reasons = null)
             : this()
         {
+            _reasons = reasons ?? _reasons;
             Text = title;
             _exportExplanation = exportExplanation;
             _export.Visible = exportExplanation is not null;
@@ -134,8 +138,72 @@ namespace PhilterDesktop
             ResumeLayout();
         }
 
+        /// <summary>Why the document failed, or its leftover check did, so the user isn't left guessing.</summary>
+        internal static IReadOnlyList<(string Heading, string Text)> ReasonsFor(PhilterData.RedactionQueueEntity entity)
+        {
+            var reasons = new List<(string, string)>();
+            if (!string.IsNullOrEmpty(entity.ErrorMessage))
+            {
+                reasons.Add(("Why it failed", entity.ErrorMessage));
+            }
+            if (entity.VerificationStatus == nameof(VerificationStatus.Error) && !string.IsNullOrEmpty(entity.VerificationError))
+            {
+                reasons.Add(("Why the leftover check failed", entity.VerificationError));
+            }
+            return reasons;
+        }
+
+        // Adds the reasons below the list, making the window taller. They're too long for a list row, which
+        // shows one line. Done on load, when the font and scaling that decide their height are final.
+        private void AddReasons()
+        {
+            int gap = LogicalToDeviceUnits(8);
+            int top = _list.Bottom;
+            var added = new List<Control>();
+            foreach ((string heading, string text) in _reasons)
+            {
+                var label = new Label
+                {
+                    Text = heading,
+                    AutoSize = true,
+                    Font = new Font(Font, FontStyle.Bold),
+                    Location = new Point(_list.Left, top + gap),
+                    Anchor = AnchorStyles.Bottom | AnchorStyles.Left
+                };
+                Size wrapped = TextRenderer.MeasureText(text, Font, new Size(_list.Width - SystemInformation.VerticalScrollBarWidth - gap, 0),
+                    TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
+                var box = new TextBox
+                {
+                    Text = text,
+                    AccessibleName = heading,
+                    Multiline = true,
+                    ReadOnly = true,
+                    ScrollBars = ScrollBars.Vertical, // for a very long reason, or a narrower window
+                    BackColor = _list.BackColor,
+                    Bounds = new Rectangle(_list.Left, label.Top + label.PreferredHeight + gap / 2, _list.Width,
+                        Math.Min(wrapped.Height, Font.Height * 6) + gap),
+                    Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+                    TabIndex = _export.TabIndex + 1
+                };
+                added.Add(label);
+                added.Add(box);
+                top = box.Bottom;
+            }
+
+            int strip = top - _list.Bottom;
+            if (strip == 0)
+            {
+                return;
+            }
+            Height += strip;
+            _list.Height -= strip; // undo the growth its bottom anchor just absorbed
+            MinimumSize = new Size(MinimumSize.Width, MinimumSize.Height + strip); // after, as it can resize the window
+            Controls.AddRange(added.ToArray());
+        }
+
         protected override void OnLoad(EventArgs e)
         {
+            AddReasons();
             base.OnLoad(e);
             SizeValueColumn();
         }

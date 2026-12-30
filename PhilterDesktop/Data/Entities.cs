@@ -94,6 +94,9 @@ namespace PhilterData
         /// </summary>
         public string VerificationStatus { get; set; } = "NotRun";
 
+        /// <summary>Plain-language reason the verification pass couldn't finish; empty unless it's "Error".</summary>
+        public string VerificationError { get; set; } = string.Empty;
+
         /// <summary>How many residual items the verification pass detected (0 when clean/not run).</summary>
         public int VerificationFindingCount { get; set; }
 

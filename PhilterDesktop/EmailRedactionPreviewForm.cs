@@ -152,7 +152,7 @@ namespace PhilterDesktop
                 string context = _contextCombo.Text;
                 string sourcePath = _sourcePath;
 
-                _spans = await Task.Run(() => EmailRedactor.Detect(sourcePath, text => _filterService.Filter(policy, context, 0, text)));
+                _spans = await Task.Run(() => EmailRedactor.Detect(sourcePath, text => _filterService.FilterAll(policy, context, text)));
             }
             catch (Exception ex)
             {
