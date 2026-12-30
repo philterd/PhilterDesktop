@@ -78,6 +78,29 @@ Requires **Inno Setup 6.3+** (`ISCC.exe` on PATH or in the default install locat
 - Leaves user data (`%LocalAppData%\PhilterDesktop\`, including the database and logs) in place on
   uninstall.
 
+## Check an upgrade
+
+`test-upgrade.ps1` installs the previous release, has it save a policy, a context, settings, and history,
+installs the new release over it, and checks that:
+
+- all of that data is still there, and the new release can open and use it
+- the Apps list has one entry, with the new version
+- no files from the previous release are left in the program folder
+- the self-test passes
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Installer\test-upgrade.ps1 `
+    -PreviousSetupFile PhilterDesktop-Setup-<previous>.exe -NewSetupFile PhilterDesktop-Setup-<version>.exe -AllUsers
+```
+
+Run it from an elevated prompt on a clean machine, such as a VM snapshot or Windows Sandbox. When it finishes
+it uninstalls the app and deletes the data it made, so it refuses to start where Philter Desktop or its data
+already exists. It ends with `Result: PASSED` or `Result: FAILED`, names each problem, and exits with 1 when it
+fails. The setup logs and the data read before and after are in the folder that it prints.
+
+Without `-AllUsers` it checks a per-user install. That can't install the Visual C++ Runtime silently, so the
+self-test then fails on a machine that doesn't have it.
+
 ## Signing (Azure Trusted Signing)
 
 Distributing unsigned binaries triggers a Windows SmartScreen prompt, so **signing is on by

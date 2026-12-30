@@ -107,6 +107,8 @@ Type: files; Name: "{app}\*.arm64.dll"; Check: not IsArm64
 Type: files; Name: "{app}\*_arm64_*.dll"; Check: not IsArm64
 Type: files; Name: "{app}\*.amd64.dll"; Check: IsArm64
 Type: files; Name: "{app}\*_amd64_*.dll"; Check: IsArm64
+; mscordaccore_<arch>_<arch>_<ver>.dll also carries the .NET version, so newer .NET would leave the old one behind.
+Type: files; Name: "{app}\mscordaccore_*_*_*.dll"
 ; Releases before 1.5.0 shipped a copy of the EULA; the app now links to the live one on philterd.ai.
 Type: files; Name: "{app}\philterd-eula.txt"
 

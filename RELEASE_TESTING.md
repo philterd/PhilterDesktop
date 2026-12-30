@@ -74,6 +74,9 @@ experience, a real PDF, and a couple of GUI interactions.
       **`incl. name detection`**. This proves the bundled name model and its native ONNX runtime actually
       load and redact on the clean machine. If it says `UNAVAILABLE` / `name detection NOT tested`, the
       packaged build is missing the model — fail the release and rebuild.
+- [ ] **Upgrading keeps the user's data.** On a clean snapshot, from an elevated prompt, run
+      `Installer\test-upgrade.ps1` with the previous release's setup file and this one's (see
+      [Check an upgrade](Installer/README.md#check-an-upgrade)). It ends with `Result: PASSED`.
 - [ ] **Upgrading asks for the license once.** Install this release over the previous one: opening the
       upgraded app shows the license screen, and after **I Agree** it doesn't show again. (Every release
       asks once, whether or not the terms changed.)
