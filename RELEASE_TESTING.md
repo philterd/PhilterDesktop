@@ -39,6 +39,9 @@ experience, a real PDF, and a couple of GUI interactions.
       **Start menu** entry "Philter Desktop".
 - [ ] The **desktop icon** task is ticked by default; leave it ticked and confirm the shortcut is created.
 - [ ] Finish the installer with "Launch Philter Desktop" checked — the app starts.
+- [ ] **Everything installed is signed.** Copy `Installer\test-signatures.ps1` to the VM and run
+      `powershell -ExecutionPolicy Bypass -File test-signatures.ps1 -SetupFile <setup file> -InstallDir "C:\Program Files\Philter Desktop"`
+      (use the folder you installed to). It ends with `Result: PASSED`.
 - [ ] **Silent install works** (on a second clean snapshot, or after uninstalling): running the setup
       file with `/VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER` installs with no wizard, no elevation
       prompt, and no desktop icon, and the app launches from the Start menu afterwards.

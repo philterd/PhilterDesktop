@@ -93,6 +93,19 @@ pwsh Installer\build-setup.ps1            # signed (default)
 pwsh Installer\build-setup.ps1 -NoSign    # unsigned dev build
 ```
 
+**Check a finished release.** After installing it, run this to confirm that the setup file, every installed
+`.dll` and `.exe`, and the uninstaller are validly signed. The setup file, `PhilterDesktop.exe`, and the
+uninstaller must be signed by Philterd, and every signature Philterd adds must be timestamped, since the
+certificate lasts only a few days. It works in the PowerShell that comes with Windows.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Installer\test-signatures.ps1 `
+    -SetupFile PhilterDesktop-Setup-<version>.exe -InstallDir "C:\Program Files\Philter Desktop"
+```
+
+It ends with `Result: PASSED` or `Result: FAILED`, and the exit code is 1 when it fails. For an unsigned build,
+pass `-Skip`; the result is then `SKIPPED`.
+
 Provide the Trusted Signing account details in **any** of three ways (highest precedence first): a
 script **parameter**, an **environment variable**, or a local **config file**:
 
