@@ -2,7 +2,7 @@
 
 All notable changes to Philter Desktop are recorded here, newest first.
 
-## 1.5.0 — Unreleased
+## 1.5.0 — 2026-12-30
 
 - **New:** **Find & Redact** and **Redact Spreadsheet** have a box that says **Or drag a file here**.
   Drop a document on it instead of using **Browse…**.
