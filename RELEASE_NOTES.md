@@ -61,6 +61,8 @@ All notable changes to Philter Desktop are recorded here, newest first.
 - **Fixed:** with OCR on, redaction boxes on scanned PDFs could leave part of the text visible. A
   character next to punctuation, such as the last digit of *987654321012;*, could stay uncovered, and on
   a slightly tilted scan boxes could land beside the text. Boxes now cover the text with a small margin.
+- **Fixed:** the delivery report in a bounce message, which names the recipient, is now redacted. So are the
+  reports in read receipts and abuse reports. Redact any you did with an earlier version again.
 - **Fixed:** Modify Redaction no longer redacts the wrong text in a plain text (`.txt`) or CSV file that
   has changed since it was redacted, which left the original values readable. As for Word documents, it
   lists the redactions that no longer match and writes no new copy.

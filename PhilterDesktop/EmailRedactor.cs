@@ -15,7 +15,9 @@
  */
 
 using System.Text;
+using System.Text.RegularExpressions;
 using MimeKit;
+using MimeKit.Utils;
 using Phileas.Model;
 using PhilterData;
 
@@ -32,7 +34,8 @@ namespace PhilterDesktop
     /// rewrite of the proprietary <c>.msg</c> container is not attempted.
     ///
     /// Redaction runs the supplied filter over each text-bearing field — the Subject, the address
-    /// headers (From / To / Cc), and every (non-attachment) text body part (plain text and HTML) — and
+    /// headers (From / To / Cc), every (non-attachment) text body part (plain text and HTML), and the
+    /// reports in bounce messages and read receipts — and
     /// captures the applied spans with a stable <em>field index</em> in
     /// <see cref="RedactionSpanEntity.ParagraphIndex"/>, exactly like the Word redactor uses a
     /// paragraph index, so the spans can be stored and later re-applied via <see cref="ApplySpans"/>.
@@ -612,16 +615,77 @@ namespace PhilterDesktop
         }
 
         /// <summary>
+        /// A <c>message/…</c> part that isn't itself an email: the report in a bounce message
+        /// (<c>message/delivery-status</c>), a read receipt, or an abuse report, all of which name the
+        /// recipient. It is redacted as text rather than through MimeKit's parsed fields, which leave out
+        /// anything that isn't a well-formed field.
+        /// </summary>
+        private sealed class ReportField : IEmailField
+        {
+            private readonly MimePart _part;
+            private readonly string _prefix;
+            public ReportField(MimePart part, string prefix) { _part = part; _prefix = prefix; }
+            public string Label => _prefix + _part switch
+            {
+                MessageDeliveryStatus => "Delivery report",
+                MessageDispositionNotification => "Read receipt",
+                MessageFeedbackReport => "Abuse report",
+                _ => "Message part"
+            };
+            public bool IsBody => true;
+            public bool IsHtmlBody => false;
+
+            // Each field on one line and with encoded words decoded, so a name can't be missed because it is
+            // split or encoded.
+            public string Get()
+            {
+                if (_part.Content is null)
+                {
+                    return string.Empty;
+                }
+                using var buffer = new MemoryStream();
+                _part.Content.DecodeTo(buffer);
+                byte[] bytes = buffer.ToArray();
+                string text;
+                try
+                {
+                    text = new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes);
+                }
+                catch (DecoderFallbackException)
+                {
+                    text = Encoding.Latin1.GetString(bytes);
+                }
+                return string.Join("\r\n", FoldedLine.Replace(text, " ").ReplaceLineEndings("\n").Split('\n').Select(DecodeWords));
+            }
+
+            public void Set(string value)
+            {
+                _part.Content = new MimeContent(new MemoryStream(Encoding.UTF8.GetBytes(value)));
+                _part.ContentTransferEncoding = value.All(char.IsAscii) ? ContentEncoding.SevenBit : ContentEncoding.EightBit;
+            }
+
+            private static readonly Regex FoldedLine = new(@"\r?\n[ \t]+(?=\S)", RegexOptions.CultureInvariant);
+
+            private static string DecodeWords(string line) =>
+                line.Contains("=?", StringComparison.Ordinal)
+                    ? Rfc2047.DecodeText(Encoding.UTF8.GetBytes(line))
+                    : line;
+        }
+
+        /// <summary>
         /// The canonical, stable order of redactable fields: the Subject, From, To and Cc headers (each
         /// only if present), then every non-attachment text body part in document order — <b>recursing
         /// into any nested/forwarded message</b> (<c>message/rfc822</c>) so a forwarded email's own
-        /// headers and body are redacted too. The order must match between <see cref="Redact"/> and
+        /// headers and body are redacted too — then every report. Reports come last so that they don't
+        /// change the field index of anything saved before they were redacted. The order must match between <see cref="Redact"/> and
         /// <see cref="ApplySpans"/> so a stored field index re-applies to the same field.
         /// </summary>
         private static List<IEmailField> EnumerateFields(MimeMessage message)
         {
             var fields = new List<IEmailField>();
-            AddMessageFields(message, string.Empty, fields);
+            var reports = new List<IEmailField>();
+            AddMessageFields(message, string.Empty, fields, reports);
+            fields.AddRange(reports);
             return fields;
         }
 
@@ -629,7 +693,7 @@ namespace PhilterDesktop
         // attached message (message/rfc822) is recursed into so its From/To/Cc/Subject and body are covered
         // — otherwise the embedded message's PII (and its Received/Bcc, via the header scrubs) would ship
         // unredacted. <paramref name="labelPrefix"/> marks nested fields in the preview.
-        private static void AddMessageFields(MimeMessage message, string labelPrefix, List<IEmailField> fields)
+        private static void AddMessageFields(MimeMessage message, string labelPrefix, List<IEmailField> fields, List<IEmailField> reports)
         {
             foreach ((HeaderId id, string label) in new[]
                      {
@@ -644,26 +708,30 @@ namespace PhilterDesktop
                 }
             }
 
-            AddBodyFields(message.Body, labelPrefix, fields);
+            AddBodyFields(message.Body, labelPrefix, fields, reports);
         }
 
         // Walks a body entity in document order, collecting redactable text parts and recursing into any
-        // nested message. Attachments (including a forwarded message's own attachments) are skipped.
-        private static void AddBodyFields(MimeEntity? entity, string labelPrefix, List<IEmailField> fields)
+        // nested message. Attachments (including a forwarded message's own attachments) are skipped, except
+        // for reports.
+        private static void AddBodyFields(MimeEntity? entity, string labelPrefix, List<IEmailField> fields, List<IEmailField> reports)
         {
             switch (entity)
             {
                 case Multipart multipart:
                     foreach (MimeEntity child in multipart)
                     {
-                        AddBodyFields(child, labelPrefix, fields);
+                        AddBodyFields(child, labelPrefix, fields, reports);
                     }
                     break;
                 case MessagePart { Message: not null } messagePart:
-                    AddMessageFields(messagePart.Message, labelPrefix + "Forwarded: ", fields);
+                    AddMessageFields(messagePart.Message, labelPrefix + "Forwarded: ", fields, reports);
                     break;
                 case TextPart textPart when !textPart.IsAttachment:
                     fields.Add(new TextPartField(textPart, labelPrefix));
+                    break;
+                case MimePart part when part.ContentType.IsMimeType("message", "*"):
+                    reports.Add(new ReportField(part, labelPrefix));
                     break;
             }
         }
