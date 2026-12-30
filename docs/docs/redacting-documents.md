@@ -439,7 +439,7 @@ by right-clicking a **Completed** document and choosing **Check for Leftover PII
 
 The leftover check looks for **detectable PII** in the text it can read back from the output; it is not a
 check that every part of the document was preserved. For **rich text (`.rtf`)** in particular it
-re-scans the **body** only, so a clean result does not by itself confirm that headers, footers, or
+re-scans the **body** only, so **None found** does not by itself confirm that headers, footers, or
 footnotes came through. When that applies, the result is flagged for review (see
 [Rich Text](redacting-text.md#rich-text-rtf)).
 

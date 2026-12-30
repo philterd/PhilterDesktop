@@ -95,7 +95,7 @@ namespace PhilterDesktop.Tests
             {
                 Status = VerificationStatus.Clean,
                 FidelityNote = "This RTF had headers, footers, or footnotes. The leftover check re-scans the body text only, " +
-                               "so a clean result does not confirm those parts came through. Open the output and check them."
+                               "so finding nothing does not confirm those parts came through. Open the output and check them."
             }),
             "leftover-found" => Leftover(new VerificationOutcome
             {

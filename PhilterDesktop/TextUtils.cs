@@ -119,8 +119,8 @@ namespace PhilterDesktop
         /// body text only, so a clean result must not be read as confirming the non-body parts came through.
         /// </summary>
         public const string VerificationCaveat =
-            "This RTF had headers, footers, or footnotes. The leftover check re-scans the body text only, so a " +
-            "clean result does not confirm those parts were preserved — RTF redaction may not have carried " +
+            "This RTF had headers, footers, or footnotes. The leftover check re-scans the body text only, so " +
+            "finding nothing does not confirm those parts were preserved — RTF redaction may not have carried " +
             "them into the output. To keep them, use .docx.";
 
         // Header/footer/footnote destination control words. RTF text never contains a raw backslash control

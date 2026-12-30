@@ -19,8 +19,8 @@ nothing you needed was over-removed. Treat the draft as a starting point for you
 ## Let the leftover check and the report help you check
 
 - Keep the **[leftover check](settings.md#checking-for-leftover-pii-automatically)** on. After each redaction Philter Desktop re-scans the
-  finished file and warns you if it still detects something that looks sensitive. A clean result is
-  reassuring but is **not** a guarantee — it only means the detector found nothing on the second pass.
+  finished file and warns you if it still detects something that looks sensitive. **None found**
+  is **not** a guarantee that nothing is left. It only means the detector found nothing on the second pass.
 - Generate the **redaction report** for a record of what was removed (by type and count) and the file
   hashes. It is safe to file alongside the redacted copy because it contains **no original text**.
 

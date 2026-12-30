@@ -61,6 +61,9 @@ All notable changes to Philter Desktop are recorded here, newest first.
 - **Fixed:** with OCR on, redaction boxes on scanned PDFs could leave part of the text visible. A
   character next to punctuation, such as the last digit of *987654321012;*, could stay uncovered, and on
   a slightly tilted scan boxes could land beside the text. Boxes now cover the text with a small margin.
+- **Fixed:** email headers that stay in the redacted copy, such as `Delivered-To`, `References`, and
+  `Thread-Topic`, are now redacted. They could hold the recipient's address or the subject, and the leftover
+  check didn't read them. Redact emails you did with an earlier version again.
 - **Fixed:** the delivery report in a bounce message, which names the recipient, is now redacted. So are the
   reports in read receipts and abuse reports. Redact any you did with an earlier version again.
 - **Fixed:** Modify Redaction no longer redacts the wrong text in a plain text (`.txt`) or CSV file that
@@ -80,7 +83,7 @@ All notable changes to Philter Desktop are recorded here, newest first.
 - **Fixed:** the leftover check, when it used the redaction's own policy, saved stand-in values in the context
   as if they were original values. Ones already saved stay until you **Empty** the context.
 - **Fixed:** **Check for Leftover PII**, **Using the same policy**, shows an error when that policy was
-  deleted. Before, it looked for nothing and could report the copy as clean. If Modify Redaction made the
+  deleted. Before, it looked for nothing and could report that nothing was found. If Modify Redaction made the
   copy with a replacement policy, the check uses that one.
 - **Fixed:** the warning that name detection is unavailable showed as an empty gray bar in the main window
   and the previews. Its text is now visible.

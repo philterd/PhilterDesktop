@@ -15,9 +15,13 @@ are on) its technical and identity headers are stripped too. It also (by default
 would otherwise reveal the sender's IP, mail program, and the server delivery trail, and the **common
 identity headers** (**Bcc** for blind-copy recipients, **Reply-To**, **Sender**, and **Resent-…**) that
 aren't part of the visible From / To / Cc fields and so wouldn't otherwise be redacted. Both are on by
-default and can be turned off in [Settings → Email](settings.md#email-tab). If you turn off the identity-
-header option, those headers (including **Bcc**) are **kept as-is and not redacted**, so their addresses
-will remain in the output — review them before sharing.
+default and can be turned off in [Settings → Email](settings.md#email-tab). If you turn one off, its
+headers (including **Bcc**) are **kept as-is and not redacted**, and the leftover check doesn't read them, so
+their addresses will remain in the output — review them before sharing.
+
+**Other headers** stay in the redacted email and are redacted according to your policy. Examples are
+`Delivered-To`, which names the mailbox that received the email, `References`, and `Thread-Topic`, which often
+repeats the subject.
 
 You can also choose to **remove the Date header** (the email's send time). This is **off by default** —
 the send date is usually wanted and isn't personally identifying on its own — but if you need to remove

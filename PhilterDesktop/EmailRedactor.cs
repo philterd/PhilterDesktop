@@ -34,8 +34,8 @@ namespace PhilterDesktop
     /// rewrite of the proprietary <c>.msg</c> container is not attempted.
     ///
     /// Redaction runs the supplied filter over each text-bearing field — the Subject, the address
-    /// headers (From / To / Cc), every (non-attachment) text body part (plain text and HTML), and the
-    /// reports in bounce messages and read receipts — and
+    /// headers (From / To / Cc), every (non-attachment) text body part (plain text and HTML), the
+    /// other headers that stay in the redacted email, and the reports in bounce messages and read receipts — and
     /// captures the applied spans with a stable <em>field index</em> in
     /// <see cref="RedactionSpanEntity.ParagraphIndex"/>, exactly like the Word redactor uses a
     /// paragraph index, so the spans can be stored and later re-applied via <see cref="ApplySpans"/>.
@@ -62,7 +62,7 @@ namespace PhilterDesktop
         /// </summary>
         public const string AttachmentVerificationCaveat =
             "This email has one or more attachments. Philter Desktop does not inspect or redact attachment " +
-            "content, so a clean result does not cover them — review each attachment before sharing, or turn " +
+            "content, so the leftover check does not cover them — review each attachment before sharing, or turn " +
             "on \"Remove attachments from redacted email\" in Settings → Email.";
 
         /// <summary>
@@ -346,6 +346,11 @@ namespace PhilterDesktop
             "DKIM-Signature", "Authentication-Results", "Received-SPF", "Autocrypt"
         };
 
+        private static bool IsTechnicalHeader(string field) =>
+            TechnicalHeaders.Contains(field)
+            || field.StartsWith("X-", StringComparison.OrdinalIgnoreCase)
+            || field.StartsWith("ARC-", StringComparison.OrdinalIgnoreCase);
+
         private static void RemoveTechnicalHeaders(MimeMessage message)
         {
             // Also strip these from any nested/forwarded message, whose Received trail etc. would otherwise
@@ -358,9 +363,7 @@ namespace PhilterDesktop
                     for (int i = headers.Count - 1; i >= 0; i--)
                     {
                         string field = headers[i].Field;
-                        if (TechnicalHeaders.Contains(field)
-                            || field.StartsWith("X-", StringComparison.OrdinalIgnoreCase)
-                            || field.StartsWith("ARC-", StringComparison.OrdinalIgnoreCase))
+                        if (IsTechnicalHeader(field))
                         {
                             headers.RemoveAt(i);
                         }
@@ -406,6 +409,10 @@ namespace PhilterDesktop
             "Bcc", "Reply-To", "Sender"
         };
 
+        private static bool IsCommonIdentityHeader(string field) =>
+            CommonIdentityHeaders.Contains(field)
+            || field.StartsWith("Resent-", StringComparison.OrdinalIgnoreCase);
+
         private static void RemoveCommonHeaders(MimeMessage message)
         {
             // Nested/forwarded messages carry their own Bcc/Reply-To/Sender/Resent-* too.
@@ -427,8 +434,7 @@ namespace PhilterDesktop
                     for (int i = headers.Count - 1; i >= 0; i--)
                     {
                         string field = headers[i].Field;
-                        if (CommonIdentityHeaders.Contains(field)
-                            || field.StartsWith("Resent-", StringComparison.OrdinalIgnoreCase))
+                        if (IsCommonIdentityHeader(field))
                         {
                             headers.RemoveAt(i);
                         }
@@ -676,16 +682,16 @@ namespace PhilterDesktop
         /// The canonical, stable order of redactable fields: the Subject, From, To and Cc headers (each
         /// only if present), then every non-attachment text body part in document order — <b>recursing
         /// into any nested/forwarded message</b> (<c>message/rfc822</c>) so a forwarded email's own
-        /// headers and body are redacted too — then every report. Reports come last so that they don't
-        /// change the field index of anything saved before they were redacted. The order must match between <see cref="Redact"/> and
+        /// headers and body are redacted too — then the other headers and the reports. Those come last so that
+        /// they don't change the field index of anything saved before they were redacted. The order must match between <see cref="Redact"/> and
         /// <see cref="ApplySpans"/> so a stored field index re-applies to the same field.
         /// </summary>
         private static List<IEmailField> EnumerateFields(MimeMessage message)
         {
             var fields = new List<IEmailField>();
-            var reports = new List<IEmailField>();
-            AddMessageFields(message, string.Empty, fields, reports);
-            fields.AddRange(reports);
+            var last = new List<IEmailField>();
+            AddMessageFields(message, string.Empty, fields, last);
+            fields.AddRange(last);
             return fields;
         }
 
@@ -693,8 +699,9 @@ namespace PhilterDesktop
         // attached message (message/rfc822) is recursed into so its From/To/Cc/Subject and body are covered
         // — otherwise the embedded message's PII (and its Received/Bcc, via the header scrubs) would ship
         // unredacted. <paramref name="labelPrefix"/> marks nested fields in the preview.
-        private static void AddMessageFields(MimeMessage message, string labelPrefix, List<IEmailField> fields, List<IEmailField> reports)
+        private static void AddMessageFields(MimeMessage message, string labelPrefix, List<IEmailField> fields, List<IEmailField> last)
         {
+            var added = new HashSet<Header>();
             foreach ((HeaderId id, string label) in new[]
                      {
                          (HeaderId.Subject, "Subject"), (HeaderId.From, "From"),
@@ -705,33 +712,46 @@ namespace PhilterDesktop
                 if (header is not null)
                 {
                     fields.Add(new HeaderField(header, labelPrefix + label));
+                    added.Add(header);
                 }
             }
+            last.AddRange(message.Headers
+                .Where(h => !added.Contains(h) && IsOtherRedactedHeader(h))
+                .Select(h => new HeaderField(h, labelPrefix + h.Field)));
 
-            AddBodyFields(message.Body, labelPrefix, fields, reports);
+            AddBodyFields(message.Body, labelPrefix, fields, last);
         }
+
+        // Any header that no setting removes, such as Delivered-To. A header that a setting does remove is left
+        // out even when that setting is off, since turning it off is how to keep those headers as they are. The
+        // Date is one of them, and a redacted one couldn't be read as a date.
+        private static bool IsOtherRedactedHeader(Header header) =>
+            !IsTechnicalHeader(header.Field)
+            && !IsCommonIdentityHeader(header.Field)
+            && header.Id is not (HeaderId.Date or HeaderId.MimeVersion)
+            && !header.Field.StartsWith("Content-", StringComparison.OrdinalIgnoreCase);
 
         // Walks a body entity in document order, collecting redactable text parts and recursing into any
         // nested message. Attachments (including a forwarded message's own attachments) are skipped, except
         // for reports.
-        private static void AddBodyFields(MimeEntity? entity, string labelPrefix, List<IEmailField> fields, List<IEmailField> reports)
+        private static void AddBodyFields(MimeEntity? entity, string labelPrefix, List<IEmailField> fields, List<IEmailField> last)
         {
             switch (entity)
             {
                 case Multipart multipart:
                     foreach (MimeEntity child in multipart)
                     {
-                        AddBodyFields(child, labelPrefix, fields, reports);
+                        AddBodyFields(child, labelPrefix, fields, last);
                     }
                     break;
                 case MessagePart { Message: not null } messagePart:
-                    AddMessageFields(messagePart.Message, labelPrefix + "Forwarded: ", fields, reports);
+                    AddMessageFields(messagePart.Message, labelPrefix + "Forwarded: ", fields, last);
                     break;
                 case TextPart textPart when !textPart.IsAttachment:
                     fields.Add(new TextPartField(textPart, labelPrefix));
                     break;
                 case MimePart part when part.ContentType.IsMimeType("message", "*"):
-                    reports.Add(new ReportField(part, labelPrefix));
+                    last.Add(new ReportField(part, labelPrefix));
                     break;
             }
         }
