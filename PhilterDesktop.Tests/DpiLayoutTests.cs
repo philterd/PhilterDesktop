@@ -53,7 +53,8 @@ namespace PhilterDesktop.Tests
             "add-filter-strategy", "replacement-policy",
             "custom-identifiers", "custom-identifier", "policy-json", "pdf-regions", "add-region", "pdf-region-picker",
             "pheye-model", "ocr-advanced", "work-license", "work-license-licensed", "usage-choice", "usage-choice-work",
-            "leftover-clean", "leftover-caveat", "leftover-found", "leftover-error"
+            "leftover-clean", "leftover-caveat", "leftover-found", "leftover-error",
+            "context-entries", "context-entries-empty"
         };
 
         public static TheoryData<string> CodeBuiltForms => new(CodeBuilt);
@@ -62,7 +63,7 @@ namespace PhilterDesktop.Tests
         // differently from a real high-DPI start, so it reports problems a real 150% display doesn't have.
         public static TheoryData<string> AllForms => new(CodeBuilt.Append("settings").Append("watched-folder")
             .Append("license").Append("license-view").Append("update-available").Append("about")
-            .Append("find-and-redact").Append("spreadsheet").Append("preview-source"));
+            .Append("find-and-redact").Append("spreadsheet").Append("preview-source").Append("contexts"));
 
         private static Form Create(string name, LiteDatabase db) => name switch
         {
@@ -109,6 +110,9 @@ namespace PhilterDesktop.Tests
             "settings" => new SettingsForm(new SettingsRepository(db), Seeded(db), SeededContexts(db), new WatchedFolderRepository(db)),
             "watched-folder" => new WatchedFolderForm(Seeded(db), SeededContexts(db),
                 new WatchedFolderEntity { FileTypes = new List<string> { ".rtf", ".eml", ".msg" } }),
+            "contexts" => new Contexts(SeededContexts(db), new ContextEntryRepository(db)),
+            "context-entries" => Entries(db),
+            "context-entries-empty" => new ContextEntriesForm(),
             "license" => new LicenseForm(),
             "license-view" => new LicenseForm(viewOnly: true),
             "about" => new AboutForm(),
@@ -124,6 +128,13 @@ namespace PhilterDesktop.Tests
             var license = new WorkLicense(new LicenseRepository(db), TestLicenses.Keys);
             license.Accept(TestLicenses.Make(seats: 3), DateTime.UtcNow);
             return license;
+        }
+
+        private static Form Entries(LiteDatabase db)
+        {
+            var entries = new ContextEntryRepository(db);
+            entries.UpsertEntry("Smith v. Jones", "Jane Doe", "Mary Smith");
+            return new ContextEntriesForm(entries, "Smith v. Jones");
         }
 
         private static Form Leftover(VerificationOutcome outcome) =>

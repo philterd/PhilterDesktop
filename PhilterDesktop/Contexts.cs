@@ -97,6 +97,19 @@ namespace PhilterDesktop
             }
         }
 
+        // Asks before something that can't be undone, so No is the default. Tests replace it to answer.
+        internal Func<string, string, bool> Confirm = (question, title) =>
+            MessageBox.Show(question, title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+
+        private void BtnView_Click(object? sender, EventArgs e)
+        {
+            if (listViewContexts.SelectedItems.Count == 0 || listViewContexts.SelectedItems[0].Tag is not ContextEntity selectedContext)
+                return;
+
+            using var entries = new ContextEntriesForm(_contextEntryRepository, selectedContext.Name);
+            entries.ShowDialog(this);
+        }
+
         private void BtnDelete_Click(object? sender, EventArgs e)
         {
             if (listViewContexts.SelectedItems.Count == 0)
@@ -112,13 +125,14 @@ namespace PhilterDesktop
                 return;
             }
 
-            var result = MessageBox.Show(
-                $"Are you sure you want to delete the context '{selectedContext.Name}'?",
-                "Confirm Delete",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question);
+            var entryCount = _contextEntryRepository.CountByContext(selectedContext.Name);
+            var question = $"Are you sure you want to delete the context '{selectedContext.Name}'?";
+            if (entryCount > 0)
+            {
+                question += $"\n\nThis will also delete its {entryCount} saved {(entryCount == 1 ? "replacement" : "replacements")}.";
+            }
 
-            if (result == DialogResult.Yes)
+            if (Confirm(question, "Confirm Delete"))
             {
                 _repo.Delete(selectedContext.Id);
                 // Also drop the context's stored consistent-replacement entries so they don't linger in
@@ -151,14 +165,10 @@ namespace PhilterDesktop
                 return;
             }
 
-            var result = MessageBox.Show(
+            if (Confirm(
                 $"Are you sure you want to empty the context '{contextName}'?\n\n" +
                 $"This will delete {entryCount} {(entryCount == 1 ? "entry" : "entries")}.",
-                "Confirm Empty Context",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning);
-
-            if (result == DialogResult.Yes)
+                "Confirm Empty Context"))
             {
                 var deletedCount = _contextEntryRepository.DeleteAllByContext(contextName);
                 
@@ -181,6 +191,7 @@ namespace PhilterDesktop
         private void UpdateButtonStates()
         {
             var hasSelection = listViewContexts.SelectedItems.Count > 0;
+            btnView.Enabled = hasSelection;
             btnDelete.Enabled = hasSelection;
             btnEmpty.Enabled = hasSelection;
         }

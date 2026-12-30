@@ -44,10 +44,26 @@ Open the **Contexts** window from the main toolbar. From there you can:
 *The Contexts window: create per-case or per-matter contexts so related documents stay consistent.*
 
 - **New Context**: create a new context (for instance, one for a new case).
+- **View Entries**: see each original value saved in the selected context and what replaced it.
 - **Delete**: remove a context you no longer need. Its remembered replacements are deleted along
   with it.
 - **Empty**: clear the remembered replacements for a context **without** deleting the context
   itself, to start the consistency "memory" fresh while keeping the context.
+
+## Seeing what was replaced with what
+
+Select a context and click **View Entries** to look up, for example, that "Jane Doe" became "Mary Smith".
+
+- Type in the box to show only the entries whose original or replacement value contains that text. Upper and
+  lower case don't matter. Press **Esc** or clear the box to see them all again.
+- Click a column heading to sort by it, and again to reverse the order.
+
+The list has only the replacements saved in the context: those made with **Replace consistently across
+document contexts** ticked, by **Replace with a random value** or by a lookup table. Other replacements aren't
+saved there. To see the replacements in a single document, use **Export Explanation (JSON)** instead.
+
+**This window shows the original sensitive values.** They come from Philter Desktop's encrypted database.
+The list can't be edited, and the window doesn't write the values anywhere else.
 
 ## Where the consistency memory is stored
 

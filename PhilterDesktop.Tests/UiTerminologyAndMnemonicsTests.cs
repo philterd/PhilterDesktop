@@ -155,6 +155,7 @@ namespace PhilterDesktop.Tests
 
             using var contexts = new Contexts(new ContextRepository(db), new ContextEntryRepository(db));
             Assert.Equal("&New Context", TextOf(contexts, "btnCreate"));
+            Assert.Equal("&View Entries", TextOf(contexts, "btnView"));
             Assert.Equal("&Delete", TextOf(contexts, "btnDelete"));
             Assert.Equal("&Empty", TextOf(contexts, "btnEmpty"));
             Assert.Equal("&Close", TextOf(contexts, "btnClose"));
