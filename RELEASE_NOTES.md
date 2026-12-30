@@ -61,6 +61,8 @@ All notable changes to Philter Desktop are recorded here, newest first.
 - **Fixed:** with OCR on, redaction boxes on scanned PDFs could leave part of the text visible. A
   character next to punctuation, such as the last digit of *987654321012;*, could stay uncovered, and on
   a slightly tilted scan boxes could land beside the text. Boxes now cover the text with a small margin.
+- **Changed:** when the leftover check finds nothing, the redaction report says that this isn't a guarantee,
+  as the result window does.
 - **Fixed:** email headers that stay in the redacted copy, such as `Delivered-To`, `References`, and
   `Thread-Topic`, are now redacted. They could hold the recipient's address or the subject, and the leftover
   check didn't read them. Redact emails you did with an earlier version again.

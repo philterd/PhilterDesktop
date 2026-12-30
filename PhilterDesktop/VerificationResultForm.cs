@@ -30,10 +30,6 @@ namespace PhilterDesktop
         private static readonly Color CaveatColor = Color.FromArgb(0x8A, 0x4B, 0x00);
         private const int TextWidth = 560;
 
-        private const string Disclaimer =
-            "This check is not a guarantee that all sensitive information was correctly identified and removed. " +
-            "Review the redacted file carefully before sharing it.";
-
         private readonly Label _headline = new()
         {
             AutoSize = true,
@@ -51,7 +47,7 @@ namespace PhilterDesktop
             Margin = new Padding(0, 4, 0, 10),
             Visible = false
         };
-        private readonly Label _disclaimer = new() { Text = Disclaimer, AutoSize = true, MaximumSize = new Size(TextWidth, 0), Margin = new Padding(0, 0, 0, 12) };
+        private readonly Label _disclaimer = new() { Text = RedactionVerifier.NotAGuarantee, AutoSize = true, MaximumSize = new Size(TextWidth, 0), Margin = new Padding(0, 0, 0, 12) };
         private readonly Button _close = new() { Text = "&Close", DialogResult = DialogResult.OK, Size = new Size(110, 34), Anchor = AnchorStyles.Right };
         private readonly TableLayoutPanel _layout = new()
         {

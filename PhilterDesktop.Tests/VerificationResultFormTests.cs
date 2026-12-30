@@ -135,7 +135,7 @@ namespace PhilterDesktop.Tests
             Assert.False(form.MaximizeBox);
             Assert.False(form.MinimizeBox);
             Assert.Same(form.AcceptButton, form.CancelButton);
-            Assert.Contains("not a guarantee", Field<Label>(form, "_disclaimer").Text);
+            Assert.Equal(RedactionVerifier.NotAGuarantee, Field<Label>(form, "_disclaimer").Text);
         });
 
         [Theory]

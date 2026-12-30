@@ -171,7 +171,7 @@ namespace PhilterDesktop.Tests
                 verificationStatus: "Clean", verificationCount: 0, verificationCheckedAt: new DateTime(2026, 6, 27, 0, 0, 0, DateTimeKind.Utc));
             Assert.NotNull(clean.VerificationSummary);
             Assert.Contains("No leftover PII was detected", clean.VerificationSummary!);
-            Assert.Contains(clean.VerificationSummary!, RedactionReport.ToHtml(clean));
+            Assert.Contains(System.Net.WebUtility.HtmlEncode(clean.VerificationSummary!), RedactionReport.ToHtml(clean));
 
             RedactionReportModel residual = RedactionReport.Build(
                 Version(), Spans(), "1.0.0", Generated, "h1", "h2", new RedactionReportOptions(),
@@ -193,6 +193,17 @@ namespace PhilterDesktop.Tests
             Assert.StartsWith(summary, model.VerificationSummary);
             Assert.Contains("<h2>Leftover Check</h2>", html);
             Assert.DoesNotContain("Verif", html);
+        }
+
+        // "Nothing found" must not read as a promise that nothing is left.
+        [Fact]
+        public void LeftoverCheck_ThatFoundNothing_SaysItIsNotAGuarantee()
+        {
+            RedactionReportModel model = RedactionReport.Build(
+                Version(), Spans(), "1.0.0", Generated, "h1", "h2", new RedactionReportOptions(), verificationStatus: "Clean");
+
+            Assert.EndsWith(RedactionVerifier.NotAGuarantee, model.VerificationSummary);
+            Assert.Contains(System.Net.WebUtility.HtmlEncode(RedactionVerifier.NotAGuarantee), RedactionReport.ToHtml(model));
         }
 
         [Fact]

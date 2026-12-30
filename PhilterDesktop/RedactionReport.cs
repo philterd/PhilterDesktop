@@ -115,7 +115,7 @@ namespace PhilterDesktop
             string when = checkedAt is { } c ? $" ({FormatUtc(DateTime.SpecifyKind(c, DateTimeKind.Utc))})" : string.Empty;
             return status switch
             {
-                "Clean" => $"No leftover PII was detected in the output{when}.",
+                "Clean" => $"No leftover PII was detected in the output{when}. {RedactionVerifier.NotAGuarantee}",
                 "ResidualsFound" => $"{count} possible item{(count == 1 ? "" : "s")} of leftover PII may remain in the output{when}. Review before sharing.",
                 "Error" => $"The leftover check could not be completed{when}.",
                 "NamesNotChecked" => $"On-device name detection was unavailable when this was redacted{when}, so person names may remain. Review before sharing.",

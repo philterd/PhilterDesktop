@@ -71,6 +71,10 @@ namespace PhilterDesktop
         public static bool CanCheck(string? path) =>
             !string.Equals(Path.GetExtension(path), ".pdf", StringComparison.OrdinalIgnoreCase);
 
+        /// <summary>Shown with a result, in the result window and the redaction report.</summary>
+        public const string NotAGuarantee =
+            "This check isn't a guarantee. It finds only what its policy can detect, so review the file before sharing it.";
+
         /// <summary>What the queue and View Details show for an output the check can't read.</summary>
         public const string CannotCheckDisplay = "Not checked (PDF)";
 
