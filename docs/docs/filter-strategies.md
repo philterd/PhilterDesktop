@@ -58,12 +58,25 @@ For **dates**, three more strategies are available:
 
 ## Keeping replacements consistent (Scope)
 
-When you use **Replace with a random value** or a lookup table, you can decide whether the *same*
-original value always gets the *same* stand-in. For example, if "Jane Doe" appears twenty times across
-a set of documents, you can have her replaced by the same invented name every time (so relationships
-between people stay intact) instead of a different fake name in each spot.
+When you use **Replace with a random value**, or a lookup table that gives other values a random one, a value
+always gets the same stand-in **within one document**. If "Jane Doe" appears twenty times in a letter, the
+same invented name replaces her every time. **Replace consistently across document contexts** decides what
+happens in the next document:
 
-This consistency works with [contexts](contexts.md). A context is the "memory" that lets the same input
+- **Off**: each document gets its own stand-ins, so Jane Doe has a different invented name in each one.
+- **On**: she has the same invented name in every document that uses the same context, so you can still follow
+  a person from one document to another.
+
+Either way, a reader can tell that two mentions in one document are the same person or number. If that is too
+much to reveal, use a fixed replacement such as `{{{REDACTED-person}}}` instead.
+
+A random date shift works the same way: every date in one document moves by the same number of days.
+
+**Modify Redaction** keeps the stand-ins the document already has. If it finds something that wasn't redacted
+before, such as text in a shape or a comment, that value gets a new stand-in, and a date there can move by a
+different number of days.
+
+Consistency across documents works with [contexts](contexts.md). A context is the "memory" that lets the same input
 map to the same replacement across all the documents you process together. See the
 [Contexts](contexts.md) page for the full explanation.
 

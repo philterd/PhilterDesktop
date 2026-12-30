@@ -27,6 +27,10 @@ All notable changes to Philter Desktop are recorded here, newest first.
   **DEA Number**, and **Device Identifier**. They are off in existing policies, and on in new ones made from
   the **HIPAA Safe Harbor** template or the wizard's healthcare option. **Configure…** sets the words
   that must come before a medical record number, member ID, or device serial number, and its pattern.
+- **Changed:** with **Replace consistently across document contexts** off, a value now gets the same random
+  replacement everywhere in a document, instead of a different one each time, and a random date shift moves
+  every date in it by the same number of days. A reader can now tell that two mentions are the same person or
+  number. Review policies that use random replacements with this option off.
 - **Changed:** passport numbers other than nine-digit ones are redacted only near a word such as
   *Passport*.
 - **Changed:** custom identifiers are replaced with `{{{REDACTED-id}}}` by default instead of
@@ -96,6 +100,8 @@ All notable changes to Philter Desktop are recorded here, newest first.
   redaction still reported success.
 - **Removed:** the **Maximum time for one detection pattern** setting, which had no effect on detection. The
   limit is always 1 second.
+- **Fixed:** **Redact with Preview** no longer lets you save a text, RTF, Word, or email file after its redaction
+  failed, which wrote an unredacted copy.
 - **Improved:** **View Details** shows the full reason a document, or its leftover check, failed.
 - **Fixed:** a strategy condition on the matched text or context needs a value. An empty *equals* value
   never matched, so the strategy left every value unredacted.

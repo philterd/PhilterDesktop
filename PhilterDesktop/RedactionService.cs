@@ -271,6 +271,7 @@ namespace PhilterDesktop
             // Inject the bundled on-device PhEye model path into any PhEye filters the policy
             // enables (or strip them if no model is bundled), so name detection runs locally.
             PhEyeModel.Prepare(policy);
+            DocumentFilter document = filterService.ForDocument(policy, context);
 
             string extension = Path.GetExtension(inputPath).ToLowerInvariant();
 
@@ -297,19 +298,19 @@ namespace PhilterDesktop
             {
                 // Word redaction is synchronous; run it off the calling thread. highlight applies
                 // only to Word documents. Returns the paragraph-indexed spans it applied.
-                List<RedactionSpanEntity> docxSpans = await Task.Run(() => OfficeSpanMapping.ToEntities(WordDocumentRedactor.Redact(
-                    inputPath,
-                    outputPath,
-                    text => filterService.FilterAll(policy, context, text),
+                (byte[] docx, List<OfficeRedactionSpan> docxSpans) = await Task.Run(() => document.Complete(filter => WordDocumentRedactor.Redact(
+                    File.ReadAllBytes(inputPath),
+                    filter,
                     highlight,
                     redactOfficeHeadersFooters,
                     redactOfficeCharts,
                     removeUninspectableEmbeddedObjects)));
+                await SafeOutput.WriteAsync(outputPath, docx);
                 if (wordScrub != WordScrubOptions.None)
                 {
                     await Task.Run(() => DocumentMetadata.ScrubDocx(outputPath, wordScrub));
                 }
-                return docxSpans;
+                return OfficeSpanMapping.ToEntities(docxSpans);
             }
 
             if (extension == ".eml" || extension == ".msg")
@@ -318,7 +319,7 @@ namespace PhilterDesktop
                 return await Task.Run(() => EmailRedactor.Redact(
                     inputPath,
                     outputPath,
-                    text => filterService.FilterAll(policy, context, text),
+                    document.Filter,
                     scrubEmailHeaders,
                     removeCommonEmailHeaders,
                     removeEmailDateHeader,
@@ -332,17 +333,16 @@ namespace PhilterDesktop
                 return await Task.Run(() => RtfRedactor.Redact(
                     inputPath,
                     outputPath,
-                    text => filterService.FilterAll(policy, context, text)));
+                    document.Filter));
             }
 
             if (extension == ".xlsx")
             {
                 // Spreadsheet: redact per cell; optionally fully redact selected columns.
                 await Task.Run(() => EnsureWorksheetExists(inputPath, worksheet));
-                List<RedactionSpanEntity> xlsxSpans = await Task.Run(() => OfficeSpanMapping.ToEntities(XlsxRedactor.Redact(
-                    inputPath,
-                    outputPath,
-                    text => filterService.FilterAll(policy, context, text),
+                (byte[] xlsx, List<OfficeRedactionSpan> xlsxSpans) = await Task.Run(() => document.Complete(filter => XlsxRedactor.Redact(
+                    File.ReadAllBytes(inputPath),
+                    filter,
                     fullyRedactedColumns,
                     worksheet,
                     redactOfficeHeadersFooters,
@@ -350,13 +350,14 @@ namespace PhilterDesktop
                     redactCachedFormulaValues,
                     redactPivotCaches,
                     removeUninspectableEmbeddedObjects)));
+                await SafeOutput.WriteAsync(outputPath, xlsx);
                 // Strip identifying document properties so the redacted spreadsheet doesn't leak them
                 // (same "Remove document metadata" setting that governs Word).
                 if (wordScrub.HasFlag(WordScrubOptions.Metadata))
                 {
                     await Task.Run(() => DocumentMetadata.ScrubXlsx(outputPath));
                 }
-                return xlsxSpans;
+                return OfficeSpanMapping.ToEntities(xlsxSpans);
             }
 
             if (extension == ".csv")
@@ -365,17 +366,17 @@ namespace PhilterDesktop
                 return await Task.Run(() => CsvRedactor.Redact(
                     inputPath,
                     outputPath,
-                    text => filterService.FilterAll(policy, context, text),
+                    document.Filter,
                     fullyRedactedColumns));
             }
 
             if (extension == ".pdf")
             {
                 byte[] input = await File.ReadAllBytesAsync(inputPath);
-                (byte[] document, List<RedactionSpanEntity> pdfSpans) = await RedactPdfBytesAsync(
+                (byte[] pdf, List<RedactionSpanEntity> pdfSpans) = await RedactPdfBytesAsync(
                     input, policy, context, filterService, ocrScannedPdfs, ocrTextCoverage, ocrImageCoverage, ocrMaxPages,
                     redactRecurringImages, pdfOutputQuality);
-                await SafeOutput.WriteAsync(outputPath, document);
+                await SafeOutput.WriteAsync(outputPath, pdf);
                 return pdfSpans;
             }
 
@@ -390,13 +391,12 @@ namespace PhilterDesktop
             if (new FileInfo(inputPath).Length > TextStreamRedactor.StreamAboveBytes)
             {
                 List<Span> streamed = await Task.Run(() =>
-                    TextStreamRedactor.Redact(inputPath, outputPath,
-                        t => filterService.FilterAll(policy, context, t), textEncoding));
+                    TextStreamRedactor.Redact(inputPath, outputPath, document.Filter, textEncoding));
                 return MapTextSpans(streamed);
             }
 
             string text = await File.ReadAllTextAsync(inputPath);
-            TextFilterResult textResult = await Task.Run(() => filterService.FilterAll(policy, context, text));
+            TextFilterResult textResult = await Task.Run(() => document.Filter(text));
             await SafeOutput.WriteTextAsync(outputPath, textResult.FilteredText, textEncoding);
             return MapTextSpans(textResult.Spans);
         }
@@ -438,9 +438,8 @@ namespace PhilterDesktop
             switch (fileType.ToLowerInvariant())
             {
                 case ".docx":
-                    Func<string, TextFilterResult>? docxDrawingFilter = SavedRedactionFilter.Wrap(policy is null
-                        ? null
-                        : text => filterService.FilterAll(policy, string.Empty, text), spans);
+                    DocumentFilter? docxFilter = policy is null ? null : filterService.ForDocument(policy, string.Empty);
+                    Func<string, TextFilterResult>? docxDrawingFilter = SavedRedactionFilter.Wrap(docxFilter is null ? null : docxFilter.Filter, spans);
                     await Task.Run(() =>
                     {
                         // Re-anchor saved spans to the source's current text, and refuse (before writing
@@ -451,7 +450,8 @@ namespace PhilterDesktop
                         {
                             throw new StaleRedactionSpansException(anchored.Unmatched);
                         }
-                        WordDocumentRedactor.ApplySpans(sourcePath, outputPath, officeSpans, highlight, docxDrawingFilter, redactOfficeCharts, removeUninspectableEmbeddedObjects);
+                        byte[] Apply() => WordDocumentRedactor.ApplySpans(File.ReadAllBytes(sourcePath), officeSpans, highlight, docxDrawingFilter, redactOfficeCharts, removeUninspectableEmbeddedObjects);
+                        SafeOutput.Write(outputPath, docxFilter is null ? Apply() : docxFilter.Complete(_ => Apply()));
                     });
                     if (wordScrub != WordScrubOptions.None)
                     {
@@ -471,11 +471,14 @@ namespace PhilterDesktop
                 case ".xlsx":
                     // Comments and (optionally) header/footer text aren't stored by position, so re-redact
                     // them via the policy filter as Modify re-renders the output.
-                    Func<string, TextFilterResult>? xlsxFilter = SavedRedactionFilter.Wrap(policy is null
-                        ? null
-                        : text => filterService.FilterAll(policy, string.Empty, text), spans);
+                    DocumentFilter? workbookFilter = policy is null ? null : filterService.ForDocument(policy, string.Empty);
+                    Func<string, TextFilterResult>? xlsxFilter = SavedRedactionFilter.Wrap(workbookFilter is null ? null : workbookFilter.Filter, spans);
                     await Task.Run(() => EnsureWorksheetExists(sourcePath, worksheet));
-                    await Task.Run(() => XlsxRedactor.ApplySpans(sourcePath, outputPath, OfficeSpanMapping.ToOfficeSpans(spans), worksheet, xlsxFilter, redactOfficeHeadersFooters, redactOfficeCharts, redactCachedFormulaValues, redactPivotCaches, removeUninspectableEmbeddedObjects));
+                    await Task.Run(() =>
+                    {
+                        byte[] Apply() => XlsxRedactor.ApplySpans(File.ReadAllBytes(sourcePath), OfficeSpanMapping.ToOfficeSpans(spans), worksheet, xlsxFilter, redactOfficeHeadersFooters, redactOfficeCharts, redactCachedFormulaValues, redactPivotCaches, removeUninspectableEmbeddedObjects);
+                        SafeOutput.Write(outputPath, workbookFilter is null ? Apply() : workbookFilter.Complete(_ => Apply()));
+                    });
                     if (wordScrub.HasFlag(WordScrubOptions.Metadata))
                     {
                         await Task.Run(() => DocumentMetadata.ScrubXlsx(outputPath));

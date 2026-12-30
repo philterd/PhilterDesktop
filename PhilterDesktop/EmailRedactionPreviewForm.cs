@@ -52,6 +52,7 @@ namespace PhilterDesktop
         private int[] _bodyFieldIndices = Array.Empty<int>(); // field indices that are message bodies
         private TextBoxText _bodiesDisplay = new(string.Empty); // the joined bodies as shown in _originalBox
         private List<RedactionSpanEntity> _spans = new();
+        private bool _detected; // false until detection succeeds, so an unredacted copy is never saved
         private bool _loading;
         private bool _busy; // guards against overlapping async detections
 
@@ -140,6 +141,7 @@ namespace PhilterDesktop
             }
 
             _busy = true;
+            _detected = false;
             UseWaitCursor = true;
             SetInputsEnabled(false);
             try
@@ -152,7 +154,8 @@ namespace PhilterDesktop
                 string context = _contextCombo.Text;
                 string sourcePath = _sourcePath;
 
-                _spans = await Task.Run(() => EmailRedactor.Detect(sourcePath, text => _filterService.FilterAll(policy, context, text)));
+                _spans = await Task.Run(() => EmailRedactor.Detect(sourcePath, _filterService.ForDocument(policy, context).Filter));
+                _detected = true;
             }
             catch (Exception ex)
             {
@@ -189,7 +192,7 @@ namespace PhilterDesktop
         {
             RefreshList();
             RefreshPreview();
-            _save.Enabled = PolicyChosen && _fields.Length > 0;
+            _save.Enabled = PolicyChosen && _detected && _fields.Length > 0;
         }
 
         // Applies the working spans to each field's text (grouped by field index).

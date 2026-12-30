@@ -50,6 +50,7 @@ namespace PhilterDesktop
         private string _originalText = string.Empty;
         private TextBoxText _originalDisplay = new(string.Empty); // _originalText as shown in _originalBox
         private List<RedactionSpanEntity> _spans = new();
+        private bool _detected; // false until detection succeeds, so an unredacted copy is never saved
         private bool _loading;
         private bool _busy; // guards against overlapping async detections
 
@@ -140,6 +141,7 @@ namespace PhilterDesktop
             }
 
             _busy = true;
+            _detected = false;
             UseWaitCursor = true;
             SetInputsEnabled(false);
             try
@@ -152,7 +154,7 @@ namespace PhilterDesktop
                 string context = _contextCombo.Text;
                 string text = _originalText;
 
-                TextFilterResult result = await Task.Run(() => _filterService.FilterAll(policy, context, text));
+                TextFilterResult result = await Task.Run(() => _filterService.ForDocument(policy, context).Filter(text));
                 _spans = result.Spans
                     .Where(s => s.CharacterStart >= 0 && s.CharacterEnd <= _originalText.Length && s.CharacterEnd > s.CharacterStart)
                     .OrderBy(s => s.CharacterStart)
@@ -166,6 +168,7 @@ namespace PhilterDesktop
                         Classification = s.Classification ?? string.Empty
                     })
                     .ToList();
+                _detected = true;
             }
             catch (Exception ex)
             {
@@ -202,7 +205,7 @@ namespace PhilterDesktop
         {
             RefreshList();
             RefreshPreview();
-            _save.Enabled = PolicyChosen && (!string.IsNullOrEmpty(_originalText) || _spans.Count > 0);
+            _save.Enabled = PolicyChosen && _detected && (!string.IsNullOrEmpty(_originalText) || _spans.Count > 0);
         }
 
         private string CurrentRedactedText() =>

@@ -47,6 +47,10 @@ namespace PhilterDesktop
         private string[] _paragraphs = Array.Empty<string>();
         private TextBoxText _paragraphsDisplay = new(string.Empty); // the joined paragraphs as shown in _originalBox
         private List<RedactionSpanEntity> _spans = new();
+
+        // The filter the shown redactions came from. Saving uses it again for text in shapes and charts, so a value
+        // gets the same replacement there. Null until detection succeeds, so an unredacted copy is never saved.
+        private DocumentFilter? _filter;
         private bool _loading;
         private bool _busy; // guards against overlapping async detections
 
@@ -134,13 +138,15 @@ namespace PhilterDesktop
             }
 
             _busy = true;
+            _filter = null;
             UseWaitCursor = true;
             SetInputsEnabled(false);
             try
             {
                 string sourcePath = _sourcePath;
-                Func<string, TextFilterResult> filter = BuildFilter();
-                _spans = await Task.Run(() => OfficeSpanMapping.ToEntities(WordDocumentRedactor.Detect(sourcePath, filter)));
+                DocumentFilter filter = BuildFilter();
+                _spans = await Task.Run(() => OfficeSpanMapping.ToEntities(filter.Complete(f => WordDocumentRedactor.Detect(sourcePath, f))));
+                _filter = filter;
             }
             catch (Exception ex)
             {
@@ -168,9 +174,8 @@ namespace PhilterDesktop
             }
         }
 
-        // Builds the filter for the selected policy/context (with global lists + on-device name model),
-        // used for both detection and redacting DrawingML (shape/SmartArt/chart) text on save.
-        private Func<string, TextFilterResult> BuildFilter()
+        // Builds the filter for the selected policy/context (with global lists + on-device name model).
+        private DocumentFilter BuildFilter()
         {
             PolicyEntity? entity = _policies.FindByName(_policyCombo.Text);
             PhileasPolicy policy = PolicyLoader.Load(
@@ -178,7 +183,7 @@ namespace PhilterDesktop
             GlobalLists.Apply(policy, _settings); // global always-redact/ignore on top of every policy
             PhEyeModel.Prepare(policy);
             string context = _contextCombo.Text;
-            return text => _filterService.FilterAll(policy, context, text);
+            return _filterService.ForDocument(policy, context);
         }
 
         // A policy and context must both be selected before the redacted file can be written.
@@ -190,7 +195,7 @@ namespace PhilterDesktop
         {
             RefreshList();
             RefreshPreview();
-            _save.Enabled = PolicyChosen && _paragraphs.Length > 0;
+            _save.Enabled = PolicyChosen && _filter is not null && _paragraphs.Length > 0;
         }
 
         private string[] RedactedParagraphs()
@@ -328,11 +333,23 @@ namespace PhilterDesktop
             RefreshAll();
         }
 
+        internal void WriteRedacted(string output)
+        {
+            DocumentFilter document = _filter ?? throw new InvalidOperationException("The document hasn't been searched.");
+            SafeOutput.Write(output, document.Complete(filter => WordDocumentRedactor.ApplySpans(
+                File.ReadAllBytes(_sourcePath), OfficeSpanMapping.ToOfficeSpans(_spans), _highlight.Checked, filter)));
+            WordScrubOptions scrub = DocumentMetadata.OptionsFor(_settings);
+            if (scrub != WordScrubOptions.None)
+            {
+                DocumentMetadata.ScrubDocx(output, scrub);
+            }
+        }
+
         private void OnSave(object? sender, EventArgs e)
         {
             // Defense in depth: the Save button is disabled until a policy/context is chosen, but
             // guard here too so the redacted file is never written without a detection pass.
-            if (!PolicyChosen)
+            if (!PolicyChosen || _filter is null)
             {
                 MessageBox.Show(this, "Choose a policy and a context before saving.", "Redact (Preview)",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -362,12 +379,7 @@ namespace PhilterDesktop
             try
             {
                 var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-                WordDocumentRedactor.ApplySpans(_sourcePath, output, OfficeSpanMapping.ToOfficeSpans(_spans), _highlight.Checked, BuildFilter());
-                WordScrubOptions scrub = DocumentMetadata.OptionsFor(_settings);
-                if (scrub != WordScrubOptions.None)
-                {
-                    DocumentMetadata.ScrubDocx(output, scrub);
-                }
+                WriteRedacted(output);
                 stopwatch.Stop();
                 RedactionDurationMs = stopwatch.ElapsedMilliseconds;
             }

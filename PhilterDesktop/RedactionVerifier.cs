@@ -92,19 +92,18 @@ namespace PhilterDesktop
             {
                 // Match the redaction detection setup (e.g. inject the on-device name-detection model).
                 PhEyeModel.Prepare(policy);
-                TextFilterResult Filter(string text) => filterService.FilterAll(policy, context, text);
 
                 string ext = Path.GetExtension(outputPath).ToLowerInvariant();
-                List<RedactionSpanEntity> residuals = ext switch
+                List<RedactionSpanEntity> residuals = filterService.ForDocument(policy, context).Complete(filter => ext switch
                 {
-                    ".docx" => OfficeSpanMapping.ToEntities(WordDocumentRedactor.Detect(outputPath, Filter)),
-                    ".eml" or ".msg" => EmailRedactor.Detect(outputPath, Filter),
-                    ".xlsx" => OfficeSpanMapping.ToEntities(XlsxRedactor.Detect(outputPath, Filter, worksheet)),
-                    ".csv" => CsvRedactor.Detect(outputPath, Filter), // per-field, matching how CSV is redacted
-                    ".rtf" => MapTextSpans(Filter(RtfRedactor.ReadText(outputPath)).Spans),
+                    ".docx" => OfficeSpanMapping.ToEntities(WordDocumentRedactor.Detect(outputPath, filter)),
+                    ".eml" or ".msg" => EmailRedactor.Detect(outputPath, filter),
+                    ".xlsx" => OfficeSpanMapping.ToEntities(XlsxRedactor.Detect(outputPath, filter, worksheet)),
+                    ".csv" => CsvRedactor.Detect(outputPath, filter), // per-field, matching how CSV is redacted
+                    ".rtf" => MapTextSpans(filter(RtfRedactor.ReadText(outputPath)).Spans),
                     ".pdf" => DetectPdf(outputPath, policy, context, filterService),
-                    _ => MapTextSpans(Filter(File.ReadAllText(outputPath)).Spans) // .txt
-                };
+                    _ => MapTextSpans(filter(File.ReadAllText(outputPath)).Spans) // .txt
+                });
 
                 // Don't report the document's own inserted replacements (e.g. RANDOM_REPLACE realistic
                 // stand-ins, which are PII-shaped by design) as residual PII.

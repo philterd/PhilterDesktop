@@ -76,6 +76,34 @@ namespace PhilterDesktop.Tests
             finally { Directory.Delete(dir, recursive: true); }
         }
 
+        // The engine carries on after a failure in a file inside another one, keeping it as it was or removing it.
+        [Theory]
+        [InlineData("docx", true)]
+        [InlineData("docx", false)]
+        [InlineData("xlsx", true)]
+        [InlineData("xlsx", false)]
+        public async Task FileInsideAWordDocument_FailsAndWritesNothing(string format, bool removeUninspectable)
+        {
+            string dir = Directory.CreateTempSubdirectory("slow-").FullName;
+            try
+            {
+                string input = Path.Combine(dir, "in.docx"), output = Path.Combine(dir, "out.docx");
+                string type = format == "docx" ? "wordprocessingml.document" : "spreadsheetml.sheet";
+                string inner = Sample(Directory.CreateDirectory(Path.Combine(dir, "inner")).FullName, format);
+                // Slow only on the sample's text, not on the outer document's.
+                Policy Policy() => With("([\\s\\S]+)+example\\.com\\u0001");
+                WordDocs.CreateWithEmbeddedPackage(input, File.ReadAllBytes(inner), "application/vnd.openxmlformats-officedocument." + type, "1");
+
+                await Assert.ThrowsAsync<PatternTimeoutException>(() => RedactionService.RedactFileAsync(input, output, Policy(), "c",
+                    new SettingsEntity { RemoveUninspectableEmbeddedObjects = removeUninspectable }, new FilterService()));
+                await Assert.ThrowsAsync<PatternTimeoutException>(() => RedactionService.ApplySpansAsync(input, output, ".docx", false,
+                    Array.Empty<RedactionSpanEntity>(), Policy(), removeUninspectableEmbeddedObjects: removeUninspectable));
+                Assert.False(File.Exists(output));
+                Assert.Equal(VerificationStatus.Error, RedactionVerifier.Verify(input, Policy(), "c", new FilterService()).Status);
+            }
+            finally { Directory.Delete(dir, recursive: true); }
+        }
+
         [Fact]
         public void CueWordPattern_IsNamedByItsFilter()
         {
@@ -159,7 +187,8 @@ namespace PhilterDesktop.Tests
         [Fact]
         public void EveryDocumentFilter_GoesThroughTheWrapper()
         {
-            // A direct call to the engine would bring back the silent skip.
+            // A direct call to the engine would bring back the silent skip, and one to FilterAll would give each
+            // part of a file its own replacements.
             string root = AppContext.BaseDirectory;
             while (!Directory.Exists(Path.Combine(root, "PhilterDesktop", "PolicyEditing")))
             {
@@ -169,7 +198,7 @@ namespace PhilterDesktop.Tests
             string[] allowed = { "CompleteFilter.cs", "AppStartup.cs", "FilterMetadata.cs" }; // the wrapper, warm-up, and cue word check
             IEnumerable<string> direct = Directory.GetFiles(source, "*.cs", SearchOption.AllDirectories)
                 .Where(f => !Regex.IsMatch(Path.GetRelativePath(source, f), @"^(bin|obj)\\") && !allowed.Contains(Path.GetFileName(f)))
-                .Where(f => Regex.IsMatch(File.ReadAllText(f), @"\)\s*\.Filter\(policy|[sS]ervice\s*\.Filter\("))
+                .Where(f => Regex.IsMatch(File.ReadAllText(f), @"\)\s*\.Filter\(policy|[sS]ervice\s*\.Filter\(|\.FilterAll\("))
                 .Select(f => Path.GetFileName(f));
             Assert.Empty(direct);
         }

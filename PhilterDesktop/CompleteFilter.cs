@@ -33,6 +33,49 @@ namespace PhilterDesktop
         public PatternTimeoutException(string message) : base(message) { }
     }
 
+    /// <summary>Filters the parts of one file; see <see cref="CompleteFilter.ForDocument"/>.</summary>
+    internal sealed class DocumentFilter
+    {
+        private readonly FilterService _service;
+        private readonly PhileasPolicy _policy;
+        private readonly string _context;
+        private readonly DocumentContextService _document = DocumentContextService.ForDocument();
+        private ExceptionDispatchInfo? _failure;
+
+        internal DocumentFilter(FilterService service, PhileasPolicy policy, string context)
+        {
+            _service = service;
+            _policy = policy;
+            _context = context;
+        }
+
+        public TextFilterResult Filter(string text)
+        {
+            try
+            {
+                return _service.FilterAll(_policy, _context, text, _document);
+            }
+            catch (Exception ex)
+            {
+                _failure ??= ExceptionDispatchInfo.Capture(ex);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Runs <paramref name="work"/>, and throws if the filter failed even when the redactor carried on. The
+        /// engine does that for a Word or Excel file inside another one, which it then keeps as it was or removes.
+        /// The work must not write the output, so that a failure leaves none.
+        /// </summary>
+        public T Complete<T>(Func<Func<string, TextFilterResult>, T> work)
+        {
+            _failure = null; // from an earlier try, such as a save that failed
+            T result = work(Filter);
+            _failure?.Throw();
+            return result;
+        }
+    }
+
     /// <summary>
     /// Runs the engine so that a pattern that runs out of time is an error. The engine skips the pattern and
     /// returns the rest, leaving what the pattern would have found readable in a result that looks complete.
@@ -40,13 +83,25 @@ namespace PhilterDesktop
     /// </summary>
     internal static class CompleteFilter
     {
-        /// <summary>Filters text, throwing <see cref="PatternTimeoutException"/> when a pattern ran out of time.</summary>
-        internal static TextFilterResult FilterAll(this FilterService service, PhileasPolicy policy, string context, string text)
+        /// <summary>
+        /// The filter for one file. Use the same one for every part of the file, such as its paragraphs or cells, so
+        /// a value gets one random replacement throughout it, and make a new one for each file. Replacements kept in
+        /// the context still come from the service's own context store.
+        /// </summary>
+        internal static DocumentFilter ForDocument(this FilterService service, PhileasPolicy policy, string context) =>
+            new(service, policy, context);
+
+        /// <summary>
+        /// Filters text, throwing <see cref="PatternTimeoutException"/> when a pattern ran out of time. Files are
+        /// filtered with <see cref="ForDocument"/>.
+        /// </summary>
+        internal static TextFilterResult FilterAll(
+            this FilterService service, PhileasPolicy policy, string context, string text, DocumentContextService? document = null)
         {
             TextFilterResult result;
             try
             {
-                result = service.Filter(policy, context, 0, text);
+                result = service.Filter(policy, context, 0, text, document);
             }
             catch (RegexMatchTimeoutException ex)
             {
