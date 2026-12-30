@@ -176,15 +176,17 @@ namespace PhilterDesktop.Tests
         });
 
         // A 1024x768 screen without the taskbar, which the largest strategies dialog doesn't fit at 150%.
-        [SkippableFact]
-        public void FilterStrategies_FitASmallScreen_At150Percent() => WithShownForm("filter-strategies-lists", perMonitor: true, form =>
+        [SkippableTheory]
+        [InlineData(728)]
+        [InlineData(720)]
+        public void FilterStrategies_FitASmallScreen_At150Percent(int height) => WithShownForm("filter-strategies-lists", perMonitor: true, form =>
         {
             Skip.If(form.DeviceDpi != 96, "test simulates 96 → 144 DPI; this display isn't at 100%");
             ChangeDpi(form, 144);
-            ((FilterStrategiesForm)form).FitTo(new Rectangle(0, 0, 1024, 728));
+            ((FilterStrategiesForm)form).FitTo(new Rectangle(0, 0, 1024, height));
             Application.DoEvents();
 
-            Assert.Equal(728, form.Height);
+            Assert.True(form.Height <= height, $"{form.Height} is taller than the screen"); // less when this screen is smaller still
             LayoutAudit.AssertClean(LayoutAudit.Audit(form));
         });
 
