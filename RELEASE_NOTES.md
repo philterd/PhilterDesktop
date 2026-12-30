@@ -68,6 +68,9 @@ All notable changes to Philter Desktop are recorded here, newest first.
 - **Fixed:** email headers that stay in the redacted copy, such as `Delivered-To`, `References`, and
   `Thread-Topic`, are now redacted. They could hold the recipient's address or the subject, and the leftover
   check didn't read them. Redact emails you did with an earlier version again.
+- **New:** the file names and descriptions of attachments and images in an email are redacted. Their content
+  still isn't. Text that mail programs don't show, before the first part or after the last, is removed.
+  Redact emails you did with an earlier version again.
 - **Fixed:** the delivery report in a bounce message, which names the recipient, is now redacted. So are the
   reports in read receipts and abuse reports. Redact any you did with an earlier version again.
 - **Fixed:** Modify Redaction no longer redacts the wrong text in a plain text (`.txt`) or CSV file that

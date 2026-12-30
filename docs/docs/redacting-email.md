@@ -41,6 +41,11 @@ option on to strip that too.
     `.docx`, or `.txt` attachment can go straight through Philter Desktop). Always review the finished
     email **and** its attachments before sharing it.
 
+    The **file names** and descriptions of attachments and images are redacted according to your policy, and
+    the file type, such as `.pdf`, is kept. Other headers of an attachment, which can repeat its name, are
+    redacted too, except the `Content-ID`, which the message uses to show an image. A name your policy
+    doesn't detect stays, so check those too.
+
     If you would rather the redacted email carry **no attachments at all**, turn on **Remove attachments
     from redacted email** in [Settings → Email](settings.md#email-tab). When on, attachments are
     **deleted entirely — not redacted**: their content is never inspected, and the attached files (and
@@ -52,6 +57,9 @@ option on to strip that too.
 
     Whenever a redacted email still carries **attachments or inline images**, **the leftover check adds a
     warning** reminding you that their content wasn't inspected — so review the original before sharing.
+
+An email can also hold text before its first part or after its last one, which mail programs don't show.
+Philter Desktop removes it.
 
 ## Bounce messages and read receipts
 

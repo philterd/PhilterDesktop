@@ -35,12 +35,13 @@ namespace PhilterDesktop
     ///
     /// Redaction runs the supplied filter over each text-bearing field — the Subject, the address
     /// headers (From / To / Cc), every (non-attachment) text body part (plain text and HTML), the
-    /// other headers that stay in the redacted email, and the reports in bounce messages and read receipts — and
+    /// other headers that stay in the redacted email, the reports in bounce messages and read receipts, and the
+    /// file names and descriptions of its parts — and
     /// captures the applied spans with a stable <em>field index</em> in
     /// <see cref="RedactionSpanEntity.ParagraphIndex"/>, exactly like the Word redactor uses a
     /// paragraph index, so the spans can be stored and later re-applied via <see cref="ApplySpans"/>.
     ///
-    /// Attachments are not inspected or redacted. HTML bodies are redacted in their markup form, so a
+    /// The content of attachments is not inspected or redacted. HTML bodies are redacted in their markup form, so a
     /// detected value is replaced wherever it appears in the HTML source.
     /// </summary>
     internal static class EmailRedactor
@@ -160,6 +161,7 @@ namespace PhilterDesktop
                 fieldIndex++;
             }
 
+            RemoveHiddenText(message.Body);
             if (scrubHeaders)
             {
                 RemoveTechnicalHeaders(message);
@@ -228,6 +230,11 @@ namespace PhilterDesktop
                 return (null, spans);
             }
 
+            if (field.IsFileName)
+            {
+                return RedactFileName(original, filter, fieldIndex, ref order);
+            }
+
             if (field.IsHtmlBody)
             {
                 (string redacted, List<HtmlRedactor.HtmlRedaction> redactions) = HtmlRedactor.Redact(original, filter);
@@ -274,6 +281,57 @@ namespace PhilterDesktop
             return (result.FilteredText, spans);
         }
 
+        // An underscore, unless an @ follows it in the same word, as in the first part of an email address.
+        private static readonly Regex WordSeparator = new(@"_(?![^\s@]*@)", RegexOptions.CultureInvariant);
+
+        // The end of an address whose last part looks like a file type, once that is taken off: "jane@example" (.me).
+        private static readonly Regex UnfinishedAddress = new(@"@[^\s@.]+$", RegexOptions.CultureInvariant);
+
+        // Redacts a file name, or text that can hold one, but keeps the file type. The detectors can miss a word
+        // joined to the file type or, by an underscore, to another word ("john_smith_ssn.pdf"). So the type is left
+        // out, and the name is also checked with spaces for underscores: first keeping addresses whole, then
+        // everywhere, without the @ so that part of an address isn't taken for another one. None of that moves the
+        // rest, so what is found is at the same place in the name.
+        private static (string? NewContent, List<RedactionSpanEntity> Spans) RedactFileName(
+            string name, Func<string, TextFilterResult> filter, int fieldIndex, ref int order)
+        {
+            bool knownType = MimeTypes.GetMimeType(name) != "application/octet-stream";
+            int end = knownType ? name.Length - Path.GetExtension(name).Length : name.Length;
+            string text = UnfinishedAddress.IsMatch(name[..end]) ? name : name[..end];
+            List<Span> found = new[] { text, WordSeparator.Replace(text, " "), text.Replace('_', ' ').Replace('@', ' ') }
+                .Distinct()
+                .SelectMany(t => filter(t).Spans)
+                .ToList();
+
+            int covered = 0;
+            var spans = new List<RedactionSpanEntity>();
+            foreach (Span s in found.OrderBy(s => s.CharacterStart).ThenByDescending(s => s.CharacterEnd))
+            {
+                // Where two overlap, the second one covers what the first didn't.
+                int from = Math.Max(s.CharacterStart, covered);
+                int to = Math.Min(s.CharacterEnd, end);
+                if (to <= from)
+                {
+                    continue;
+                }
+                var entity = new RedactionSpanEntity
+                {
+                    Order = order++,
+                    ParagraphIndex = fieldIndex,
+                    CharacterStart = from,
+                    CharacterEnd = to,
+                    Text = name[from..to],
+                    Replacement = s.Replacement ?? string.Empty,
+                    Classification = s.Classification ?? string.Empty
+                };
+                SpanExplanation.Populate(entity, s);
+                spans.Add(entity);
+                covered = to;
+            }
+            return (spans.Count == 0 ? null
+                : ApplyRanges(name, spans.Select(s => new ReplacementRange(s.CharacterStart, s.CharacterEnd, s.Replacement))), spans);
+        }
+
         /// <summary>
         /// Re-applies an explicit (edited) span set to <paramref name="inputPath"/>, writing the result
         /// as <c>.eml</c> to <paramref name="outputPath"/>. Each span is applied by <b>position</b>: its
@@ -313,6 +371,7 @@ namespace PhilterDesktop
                 fieldIndex++;
             }
 
+            RemoveHiddenText(message.Body);
             if (scrubHeaders)
             {
                 RemoveTechnicalHeaders(message);
@@ -334,6 +393,32 @@ namespace PhilterDesktop
                 RemoveInlineImages(message);
             }
             Save(message, outputPath);
+        }
+
+        // Removes the text before the first part and after the last one, which mail programs don't show. Without any
+        // parts, that text is all there is, so it is redacted instead (see HiddenTextField). Blank lines stay, since
+        // removing them would invalidate a signature.
+        private static void RemoveHiddenText(MimeEntity? entity)
+        {
+            if (entity is Multipart multipart)
+            {
+                if (multipart.Count > 0 && !string.IsNullOrWhiteSpace(multipart.Preamble))
+                {
+                    multipart.Preamble = null;
+                }
+                if (multipart.Count > 0 && !string.IsNullOrWhiteSpace(multipart.Epilogue))
+                {
+                    multipart.Epilogue = null;
+                }
+                foreach (MimeEntity child in multipart)
+                {
+                    RemoveHiddenText(child);
+                }
+            }
+            else if (entity is MessagePart { Message: not null } messagePart)
+            {
+                RemoveHiddenText(messagePart.Message.Body);
+            }
         }
 
         // Identifying technical headers removed when email-header scrubbing is on: the originating IP,
@@ -593,6 +678,8 @@ namespace PhilterDesktop
             bool IsBody { get; }
             /// <summary>True for an HTML body part, which is redacted by its visible text (entity/tag aware).</summary>
             bool IsHtmlBody { get; }
+            /// <summary>True for a part's file name, or a header that can repeat it. See <see cref="RedactFileName"/>.</summary>
+            bool IsFileName => false;
             string Get();
             void Set(string value);
         }
@@ -600,12 +687,60 @@ namespace PhilterDesktop
         private sealed class HeaderField : IEmailField
         {
             private readonly Header _header;
-            public HeaderField(Header header, string label) { _header = header; Label = label; }
+            public HeaderField(Header header, string label, bool isFileName = false) { _header = header; Label = label; IsFileName = isFileName; }
             public string Label { get; }
             public bool IsBody => false;
             public bool IsHtmlBody => false;
+            public bool IsFileName { get; }
             public string Get() => _header.Value ?? string.Empty;
             public void Set(string value) => _header.Value = value;
+        }
+
+        // The file name of a part, which can be in two places: Content-Type and Content-Disposition.
+        private sealed class FileNameField : IEmailField
+        {
+            private readonly MimeEntity _part;
+            private readonly string _name;
+            public FileNameField(MimeEntity part, string name, string label) { _part = part; _name = name; Label = label; }
+            public string Label { get; }
+            public bool IsBody => false;
+            public bool IsHtmlBody => false;
+            public bool IsFileName => true;
+            public string Get() => _name;
+            public void Set(string value)
+            {
+                if (_part.ContentType.Name == _name)
+                {
+                    _part.ContentType.Name = value;
+                }
+                if (_part.ContentDisposition?.FileName == _name)
+                {
+                    _part.ContentDisposition.FileName = value;
+                }
+            }
+        }
+
+        // The text of a multipart message in which no parts were found, such as one that was cut short.
+        private sealed class HiddenTextField : IEmailField
+        {
+            private readonly Multipart _multipart;
+            private readonly bool _before;
+            public HiddenTextField(Multipart multipart, bool before, string prefix) { _multipart = multipart; _before = before; Label = prefix + "Body (text)"; }
+            public string Label { get; }
+            public bool IsBody => true;
+            public bool IsHtmlBody => false;
+            public string Get() => (_before ? _multipart.Preamble : _multipart.Epilogue) ?? string.Empty;
+            public void Set(string value)
+            {
+                if (_before)
+                {
+                    _multipart.Preamble = value;
+                }
+                else
+                {
+                    _multipart.Epilogue = value;
+                }
+            }
         }
 
         private sealed class TextPartField : IEmailField
@@ -682,9 +817,10 @@ namespace PhilterDesktop
         /// The canonical, stable order of redactable fields: the Subject, From, To and Cc headers (each
         /// only if present), then every non-attachment text body part in document order — <b>recursing
         /// into any nested/forwarded message</b> (<c>message/rfc822</c>) so a forwarded email's own
-        /// headers and body are redacted too — then the other headers and the reports. Those come last so that
-        /// they don't change the field index of anything saved before they were redacted. The order must match between <see cref="Redact"/> and
-        /// <see cref="ApplySpans"/> so a stored field index re-applies to the same field.
+        /// headers and body are redacted too — then the other headers, the reports, and the file names and other
+        /// headers of parts. Those come last so that they don't change the field index of anything saved before
+        /// they were redacted. The order must match between <see cref="Redact"/> and <see cref="ApplySpans"/> so a
+        /// stored field index re-applies to the same field.
         /// </summary>
         private static List<IEmailField> EnumerateFields(MimeMessage message)
         {
@@ -731,13 +867,34 @@ namespace PhilterDesktop
             && header.Id is not (HeaderId.Date or HeaderId.MimeVersion)
             && !header.Field.StartsWith("Content-", StringComparison.OrdinalIgnoreCase);
 
+        // The headers of a part that say how to read it or, for the Content-ID, let the message body refer to it.
+        // Content-Type and Content-Disposition can hold a file name, which is a field of its own.
+        private static bool IsStructuralPartHeader(Header header) =>
+            header.Id is HeaderId.ContentType or HeaderId.ContentDisposition or HeaderId.ContentTransferEncoding
+                or HeaderId.ContentId or HeaderId.ContentLength or HeaderId.ContentMd5 or HeaderId.MimeVersion;
+
         // Walks a body entity in document order, collecting redactable text parts and recursing into any
         // nested message. Attachments (including a forwarded message's own attachments) are skipped, except
-        // for reports.
+        // for reports and every part's file name and other headers.
         private static void AddBodyFields(MimeEntity? entity, string labelPrefix, List<IEmailField> fields, List<IEmailField> last)
         {
+            if (entity is not null)
+            {
+                last.AddRange(new[] { entity.ContentDisposition?.FileName, entity.ContentType.Name }
+                    .Where(name => !string.IsNullOrEmpty(name))
+                    .Distinct()
+                    .Select(name => new FileNameField(entity, name!, labelPrefix + "File name")));
+                last.AddRange(entity.Headers
+                    .Where(h => !IsStructuralPartHeader(h))
+                    .Select(h => new HeaderField(h, labelPrefix + (h.Id == HeaderId.ContentDescription ? "Part description" : h.Field), isFileName: true)));
+            }
+
             switch (entity)
             {
+                case Multipart { Count: 0 } empty:
+                    last.Add(new HiddenTextField(empty, before: true, labelPrefix));
+                    last.Add(new HiddenTextField(empty, before: false, labelPrefix));
+                    break;
                 case Multipart multipart:
                     foreach (MimeEntity child in multipart)
                     {
