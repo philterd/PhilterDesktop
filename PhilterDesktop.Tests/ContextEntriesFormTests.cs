@@ -105,6 +105,29 @@ namespace PhilterDesktop.Tests
             Assert.Equal("No entries match the filter.", noMatch);
         }
 
+        // A name can span two lines in a document. It's found by the text that the list shows for it.
+        [Fact]
+        public void ValueAcrossLines_IsShownAndFilteredOnOneLine() => WithForm(new[] { ("Jane\r\n  Doe", "Mary\nSmith") }, (_, list, filter) =>
+        {
+            Assert.Equal(new[] { "Jane Doe=Mary Smith" }, Rows(list));
+            foreach (string text in new[] { "jane doe", "mary smith", "Jane  Doe" })
+            {
+                filter.Text = text;
+                Assert.Equal(new[] { "Jane Doe=Mary Smith" }, Rows(list));
+            }
+            Assert.Equal(0, list.FindItemWithText("Jane D", false, 0, true)?.Index);
+        });
+
+        // The database reads an empty value back as null.
+        [Fact]
+        public void EmptyReplacement_IsListedAsBlank() => WithForm(new[] { ("Jane Doe", ""), ("Bob Jones", "Ann Lee") }, (_, list, filter) =>
+        {
+            Click(list, 1);
+            Assert.Equal(new[] { "Jane Doe=", "Bob Jones=Ann Lee" }, Rows(list));
+            filter.Text = "ann";
+            Assert.Equal(new[] { "Bob Jones=Ann Lee" }, Rows(list));
+        });
+
         [Fact]
         public void Escape_ClearsTheFilter_ThenCloses() => WithForm(Case, (form, list, filter) =>
         {

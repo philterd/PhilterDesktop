@@ -94,7 +94,7 @@ namespace PhilterDesktop
                 PhEyeModel.Prepare(policy);
 
                 string ext = Path.GetExtension(outputPath).ToLowerInvariant();
-                List<RedactionSpanEntity> residuals = filterService.ForDocument(policy, context).Complete(filter => ext switch
+                List<RedactionSpanEntity> residuals = LiteDbContextService.WithoutSaving(() => filterService.ForDocument(policy, context).Complete(filter => ext switch
                 {
                     ".docx" => OfficeSpanMapping.ToEntities(WordDocumentRedactor.Detect(outputPath, filter)),
                     ".eml" or ".msg" => EmailRedactor.Detect(outputPath, filter),
@@ -103,7 +103,7 @@ namespace PhilterDesktop
                     ".rtf" => MapTextSpans(filter(RtfRedactor.ReadText(outputPath)).Spans),
                     ".pdf" => DetectPdf(outputPath, policy, context, filterService),
                     _ => MapTextSpans(filter(File.ReadAllText(outputPath)).Spans) // .txt
-                });
+                }));
 
                 // Don't report the document's own inserted replacements (e.g. RANDOM_REPLACE realistic
                 // stand-ins, which are PII-shaped by design) as residual PII.

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using System.Text.RegularExpressions;
 using PhilterData;
 
 namespace PhilterDesktop
@@ -56,8 +57,11 @@ namespace PhilterDesktop
         private readonly Label _count = new() { AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0) };
         private readonly Button _close = new() { Text = "&Close", DialogResult = DialogResult.OK, Size = new Size(110, 34), Anchor = AnchorStyles.Right, Margin = new Padding(0) };
 
-        private readonly List<ContextEntryEntity> _all;            // sorted
-        private List<ContextEntryEntity> _shown = new();           // the ones that match the filter, in the same order
+        // The values as the list shows them, so that filtering and sorting go by what the user sees.
+        private sealed record Entry(string Original, string Replacement);
+
+        private readonly List<Entry> _all;            // sorted
+        private List<Entry> _shown = new();           // the ones that match the filter, in the same order
         private int _sortColumn;
         private bool _descending;
 
@@ -73,7 +77,7 @@ namespace PhilterDesktop
 
         private ContextEntriesForm(string contextName, IEnumerable<ContextEntryEntity> entries)
         {
-            _all = entries.ToList();
+            _all = entries.Select(e => new Entry(OneLine(e.Token), OneLine(e.Replacement))).ToList();
 
             Text = $"Context Entries — {contextName}";
             StartPosition = FormStartPosition.CenterParent;
@@ -130,7 +134,7 @@ namespace PhilterDesktop
 
             _filter.TextChanged += (_, _) => ApplyFilter();
             _list.ColumnClick += (_, e) => SortBy(e.Column);
-            _list.RetrieveVirtualItem += (_, e) => e.Item = ItemFor(_shown[e.ItemIndex]);
+            _list.RetrieveVirtualItem += (_, e) => e.Item = new ListViewItem(new[] { _shown[e.ItemIndex].Original, _shown[e.ItemIndex].Replacement });
             _list.SearchForVirtualItem += FindTyped;
             _list.Resize += (_, _) => FitColumns();
 
@@ -153,7 +157,7 @@ namespace PhilterDesktop
         // Sorts every entry once, so filtering only has to pick from them in order.
         private void Sort()
         {
-            Func<ContextEntryEntity, string> value = _sortColumn == 0 ? e => e.Token : e => e.Replacement;
+            Func<Entry, string> value = _sortColumn == 0 ? e => e.Original : e => e.Replacement;
             _all.Sort((a, b) =>
             {
                 int order = StringComparer.CurrentCultureIgnoreCase.Compare(value(a), value(b));
@@ -168,10 +172,10 @@ namespace PhilterDesktop
 
         private void ApplyFilter()
         {
-            string text = _filter.Text;
-            List<ContextEntryEntity> shown = text.Length == 0
+            string text = OneLine(_filter.Text);
+            List<Entry> shown = text.Length == 0
                 ? _all
-                : _all.Where(e => Contains(e.Token, text) || Contains(e.Replacement, text)).ToList();
+                : _all.Where(e => Contains(e.Original, text) || Contains(e.Replacement, text)).ToList();
 
             _list.BeginUpdate();
             _list.SelectedIndices.Clear();
@@ -190,11 +194,8 @@ namespace PhilterDesktop
 
         private static bool Contains(string value, string text) => value.Contains(text, StringComparison.OrdinalIgnoreCase);
 
-        private static ListViewItem ItemFor(ContextEntryEntity entry) =>
-            new(new[] { OneLine(entry.Token), OneLine(entry.Replacement) });
-
-        // A value that spans lines in the document would otherwise show boxes.
-        private static string OneLine(string value) => value.ReplaceLineEndings(" ");
+        // A value can span lines in the document. The database reads an empty one back as null.
+        private static string OneLine(string? value) => Regex.Replace(value ?? string.Empty, @"\s+", " ");
 
         // Typing in the list jumps to the next entry that starts with it. A virtual list has to look for itself.
         private void FindTyped(object? sender, SearchForVirtualItemEventArgs e)
@@ -202,7 +203,7 @@ namespace PhilterDesktop
             for (int i = 0; i < _shown.Count; i++)
             {
                 int index = (e.StartIndex + i) % _shown.Count;
-                if (_shown[index].Token.StartsWith(e.Text ?? string.Empty, StringComparison.CurrentCultureIgnoreCase))
+                if (_shown[index].Original.StartsWith(e.Text ?? string.Empty, StringComparison.CurrentCultureIgnoreCase))
                 {
                     e.Index = index;
                     return;

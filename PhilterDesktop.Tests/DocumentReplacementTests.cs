@@ -134,6 +134,33 @@ namespace PhilterDesktop.Tests
             Assert.Equal(1, new ContextEntryRepository(db).CountByContext("ctx"));
         }
 
+        // The leftover check reads the output again, where it detects the stand-ins. They aren't originals.
+        [Theory]
+        [InlineData("docx")]
+        [InlineData("xlsx")]
+        [InlineData("csv")]
+        [InlineData("eml")]
+        public async Task LeftoverCheck_WithTheSamePolicy_SavesNothingInTheContext(string format)
+        {
+            using var db = new LiteDatabase(new MemoryStream());
+            var entries = new ContextEntryRepository(db);
+            var service = new FilterService(new LiteDbContextService(entries));
+            Policy policy = RandomSsn(AbstractFilterStrategy.ReplacementScopeContext);
+            string input = Write(format, "one", Ssn, Ssn);
+            List<RedactionSpanEntity> spans = await Redact(input, policy, service);
+            Assert.Equal(1, entries.CountByContext("ctx"));
+
+            VerificationOutcome outcome = RedactionVerifier.VerifyIfEnabled(new SettingsEntity { VerificationUseBroadPolicy = false },
+                input + ".out" + Path.GetExtension(input), policy, "ctx", service, spans, input)!;
+
+            Assert.Equal(VerificationStatus.Clean, outcome.Status);
+            Assert.Equal(Ssn, Assert.Single(entries.FindByContext("ctx")).Token);
+
+            // Redacting afterwards saves again.
+            await Redact(Write(format, "two", "234-56-7890", Ssn), policy, service);
+            Assert.Equal(2, entries.CountByContext("ctx"));
+        }
+
         [Fact]
         public async Task ScopeOff_StoresNothingInTheContext()
         {

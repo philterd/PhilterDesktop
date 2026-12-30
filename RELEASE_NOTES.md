@@ -73,6 +73,8 @@ All notable changes to Philter Desktop are recorded here, newest first.
   click **Redact** again, and delete the old copy.
 - **Fixed:** redacting a worksheet that was renamed or deleted since it was chosen stops with an error.
   Before, it wrote a copy with nothing redacted.
+- **Fixed:** the leftover check, when it used the redaction's own policy, saved stand-in values in the context
+  as if they were original values. Ones already saved stay until you **Empty** the context.
 - **Fixed:** **Check for Leftover PII**, **Using the same policy**, shows an error when that policy was
   deleted. Before, it looked for nothing and could report the copy as clean. If Modify Redaction made the
   copy with a replacement policy, the check uses that one.

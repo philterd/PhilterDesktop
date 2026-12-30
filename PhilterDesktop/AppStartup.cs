@@ -161,7 +161,19 @@ namespace PhilterDesktop
         // redactions) can't both insert a mapping for the same token. LiteDB itself is thread-safe.
         private readonly object _writeLock = new();
 
+        // Set while the leftover check reads an output, which holds stand-ins rather than original values.
+        private static readonly AsyncLocal<bool> ReadOnly = new();
+
         public LiteDbContextService(ContextEntryRepository entries) => _entries = entries;
+
+        /// <summary>Runs <paramref name="work"/> without saving any replacement that it makes.</summary>
+        public static T WithoutSaving<T>(Func<T> work)
+        {
+            bool outer = ReadOnly.Value;
+            ReadOnly.Value = true;
+            try { return work(); }
+            finally { ReadOnly.Value = outer; }
+        }
 
         /// <inheritdoc />
         public string? Get(string contextName, string token) => _entries.FindEntry(contextName, token)?.Replacement;
@@ -169,6 +181,10 @@ namespace PhilterDesktop
         /// <inheritdoc />
         public void Put(string contextName, string token, string replacement)
         {
+            if (ReadOnly.Value)
+            {
+                return;
+            }
             lock (_writeLock)
             {
                 _entries.UpsertEntry(contextName, token, replacement);
