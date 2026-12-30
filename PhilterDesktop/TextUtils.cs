@@ -260,40 +260,23 @@ namespace PhilterDesktop
     /// </summary>
     internal static class RegexSafety
     {
-        /// <summary>Smallest selectable match timeout, in seconds — also the safe default floor.</summary>
-        public const int MinTimeoutSeconds = 5;
-
-        /// <summary>Largest selectable match timeout, in seconds.</summary>
-        public const int MaxTimeoutSeconds = 15;
-
         /// <summary>
         /// Per-process cap on how long a single regex match may run. .NET applies this as the default for
-        /// every <see cref="Regex"/> created without its own timeout — including those built inside the
-        /// redaction engine — turning an unbounded hang into a bounded, surfaced error.
+        /// every <see cref="Regex"/> created without its own timeout, turning an unbounded hang into an error.
+        /// The engine's detection patterns have their own limit of 1 second, which this doesn't change.
         /// </summary>
-        public static readonly TimeSpan DefaultMatchTimeout = TimeSpan.FromSeconds(MinTimeoutSeconds);
+        public static readonly TimeSpan DefaultMatchTimeout = TimeSpan.FromSeconds(5);
 
         // The AppDomain data key the .NET regex engine reads its default match timeout from. The value
         // must be a TimeSpan despite the "_MS" suffix.
         private const string RegexTimeoutKey = "REGEX_DEFAULT_MATCH_TIMEOUT_MS";
 
-        /// <summary>Clamps a configured timeout to the supported <see cref="MinTimeoutSeconds"/>–<see cref="MaxTimeoutSeconds"/> range.</summary>
-        public static int ClampSeconds(int seconds) => Math.Clamp(seconds, MinTimeoutSeconds, MaxTimeoutSeconds);
-
         /// <summary>
-        /// Installs the safe default (floor) regex match timeout. Call once at process start, before the
-        /// settings database is available, so a runaway pattern is bounded even during startup.
+        /// Installs the default regex match timeout. Call once at process start, so a runaway pattern is
+        /// bounded even during startup.
         /// </summary>
-        public static void InstallDefaultMatchTimeout() => Install(DefaultMatchTimeout);
-
-        /// <summary>
-        /// Installs the user-configured regex match timeout (clamped to the supported range). Applied once
-        /// settings are loaded and again whenever they change; it governs every regex compiled afterward,
-        /// including the per-redaction custom-identifier patterns.
-        /// </summary>
-        public static void InstallMatchTimeout(int seconds) => Install(TimeSpan.FromSeconds(ClampSeconds(seconds)));
-
-        private static void Install(TimeSpan timeout) => AppDomain.CurrentDomain.SetData(RegexTimeoutKey, timeout);
+        public static void InstallDefaultMatchTimeout() =>
+            AppDomain.CurrentDomain.SetData(RegexTimeoutKey, DefaultMatchTimeout);
 
         /// <summary>
         /// True if <paramref name="pattern"/> is a syntactically valid regular expression. This checks

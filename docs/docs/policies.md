@@ -344,6 +344,10 @@ Adjust these to match your organization's exact format. After redacting, use
 [the leftover check](redacting-documents.md#checking-the-result-for-anything-missed-leftover-check) to confirm
 the pattern caught what you expected.
 
+A badly written pattern can take a very long time on some text. One that takes longer than 1 second on a piece
+of text is stopped, and the document **fails**, because the pattern could have left information readable. The
+message says which custom identifier to simplify.
+
 ### Checking matches with a validator
 
 A pattern for a plain run of digits also matches unrelated numbers of the same length. If your identifier has

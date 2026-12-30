@@ -85,9 +85,6 @@ namespace PhilterDesktop
                     Console.Error.WriteLine("Warning: " + PhEyeModel.UnavailableWarning);
                 }
 
-                // Apply the configured regex match timeout (over the startup default) before redacting.
-                RegexSafety.InstallMatchTimeout(settings.RegexMatchTimeoutSeconds);
-
                 FilterService filterService = database is not null
                     ? new FilterService(new LiteDbContextService(new ContextEntryRepository(database)))
                     : new FilterService();

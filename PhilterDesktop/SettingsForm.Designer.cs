@@ -113,9 +113,6 @@ namespace PhilterDesktop
             lblMaxFileSize = new Label();
             numMaxFileSize = new NumericUpDown();
             lblMaxFileSizeHint = new Label();
-            lblRegexTimeout = new Label();
-            numRegexTimeout = new NumericUpDown();
-            lblRegexTimeoutHint = new Label();
             tabSecurity = new TabPage();
             lblSecurityInfo = new Label();
             chkPassphrase = new CheckBox();
@@ -136,7 +133,6 @@ namespace PhilterDesktop
             tabWatched.SuspendLayout();
             tabLimits.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)numMaxFileSize).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)numRegexTimeout).BeginInit();
             tabSecurity.SuspendLayout();
             SuspendLayout();
             // 
@@ -830,9 +826,6 @@ namespace PhilterDesktop
             tabLimits.Controls.Add(lblMaxFileSize);
             tabLimits.Controls.Add(numMaxFileSize);
             tabLimits.Controls.Add(lblMaxFileSizeHint);
-            tabLimits.Controls.Add(lblRegexTimeout);
-            tabLimits.Controls.Add(numRegexTimeout);
-            tabLimits.Controls.Add(lblRegexTimeoutHint);
             tabLimits.Location = new Point(4, 24);
             tabLimits.Margin = new Padding(2);
             tabLimits.Name = "tabLimits";
@@ -877,36 +870,6 @@ namespace PhilterDesktop
             lblMaxFileSizeHint.Size = new Size(540, 50);
             lblMaxFileSizeHint.TabIndex = 3;
             lblMaxFileSizeHint.Text = resources.GetString("lblMaxFileSizeHint.Text");
-            // 
-            // lblRegexTimeout
-            // 
-            lblRegexTimeout.AutoSize = true;
-            lblRegexTimeout.Location = new Point(12, 170);
-            lblRegexTimeout.Name = "lblRegexTimeout";
-            lblRegexTimeout.Size = new Size(280, 15);
-            lblRegexTimeout.TabIndex = 4;
-            lblRegexTimeout.Text = "Maximum time for one detection pattern (seconds):";
-            // 
-            // numRegexTimeout
-            // 
-            numRegexTimeout.Location = new Point(12, 192);
-            numRegexTimeout.Maximum = new decimal(new int[] { 15, 0, 0, 0 });
-            numRegexTimeout.Minimum = new decimal(new int[] { 5, 0, 0, 0 });
-            numRegexTimeout.Name = "numRegexTimeout";
-            numRegexTimeout.Size = new Size(90, 23);
-            numRegexTimeout.TabIndex = 5;
-            numRegexTimeout.Value = new decimal(new int[] { 5, 0, 0, 0 });
-            // 
-            // lblRegexTimeoutHint
-            // 
-            lblRegexTimeoutHint.AutoSize = true;
-            lblRegexTimeoutHint.ForeColor = SystemColors.GrayText;
-            lblRegexTimeoutHint.Location = new Point(12, 222);
-            lblRegexTimeoutHint.MaximumSize = new Size(540, 0);
-            lblRegexTimeoutHint.Name = "lblRegexTimeoutHint";
-            lblRegexTimeoutHint.Size = new Size(538, 30);
-            lblRegexTimeoutHint.TabIndex = 6;
-            lblRegexTimeoutHint.Text = "Aborts a custom-identifier pattern that runs too long (for example a malformed or inefficient regular expression) so it can't hang redaction. Raise it only if a very large document needs more time.";
             // 
             // tabSecurity
             // 
@@ -1045,7 +1008,6 @@ namespace PhilterDesktop
             tabLimits.ResumeLayout(false);
             tabLimits.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)numMaxFileSize).EndInit();
-            ((System.ComponentModel.ISupportInitialize)numRegexTimeout).EndInit();
             tabSecurity.ResumeLayout(false);
             tabSecurity.PerformLayout();
             ResumeLayout(false);
@@ -1094,9 +1056,6 @@ namespace PhilterDesktop
         private Label lblMaxFileSize;
         private NumericUpDown numMaxFileSize;
         private Label lblMaxFileSizeHint;
-        private Label lblRegexTimeout;
-        private NumericUpDown numRegexTimeout;
-        private Label lblRegexTimeoutHint;
         private TabPage tabSecurity;
         private Label lblSecurityInfo;
         private CheckBox chkPassphrase;

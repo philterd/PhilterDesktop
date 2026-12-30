@@ -726,7 +726,6 @@ namespace PhilterDesktop
             UpdateVerifyPolicyEnabled();
             cmbConcurrency.SelectedItem = Math.Clamp(_settings.WatchedFolderMaxConcurrency, 1, 4).ToString();
             numMaxFileSize.Value = Math.Clamp(_settings.MaxInputFileSizeMb, (int)numMaxFileSize.Minimum, (int)numMaxFileSize.Maximum);
-            numRegexTimeout.Value = RegexSafety.ClampSeconds(_settings.RegexMatchTimeoutSeconds);
         }
 
         private void RadioOriginalLocation_CheckedChanged(object sender, EventArgs e)
@@ -929,7 +928,6 @@ namespace PhilterDesktop
             _settings.VerificationUseBroadPolicy = rdoVerifyBroadPolicy.Checked;
             _settings.WatchedFolderMaxConcurrency = int.TryParse(cmbConcurrency.Text, out int n) ? Math.Clamp(n, 1, 4) : 1;
             _settings.MaxInputFileSizeMb = (int)numMaxFileSize.Value;
-            _settings.RegexMatchTimeoutSeconds = (int)numRegexTimeout.Value;
 
             // The settings singleton is shared. Fields this dialog doesn't own — window layout, last-used
             // policy/context/folder, the global always-redact/ignore lists, the tray hint — may have been
@@ -937,9 +935,6 @@ namespace PhilterDesktop
             // dialog opened. Re-read and carry those forward so saving here doesn't revert them.
             _settings.CopyExternallyManagedFieldsFrom(_settingsRepository.GetSettings());
             _settingsRepository.SaveSettings(_settings);
-
-            // Apply the new regex timeout immediately so it governs subsequent redactions without a restart.
-            RegexSafety.InstallMatchTimeout(_settings.RegexMatchTimeoutSeconds);
 
             DialogResult = DialogResult.OK;
             Close();

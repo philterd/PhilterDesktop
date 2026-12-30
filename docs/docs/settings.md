@@ -322,15 +322,6 @@ computer's memory.
   out of memory. Set it to **0** for no limit. Separately, when you add files yourself, Philter Desktop
   also shows a proceed/cancel heads-up above **50 MB** for large (but still under-the-limit) files, since
   those can be slow.
-- **Maximum time for one detection pattern (seconds)** (default **5**, adjustable from **5 to 15**).
-  Detection patterns can come from a [policy](policies.md), including your own
-  [custom-identifier](policies.md#redacting-your-own-special-identifiers-custom-identifiers) regular
-  expressions, which may also arrive in a policy someone shared with you. A badly written or overly
-  complex pattern can take an extremely long time on certain text, which would otherwise make redaction
-  appear to hang. A detection pattern that runs too long is stopped, and that document **fails** with a
-  message that says which custom identifier to fix, because the pattern could have left information
-  readable. Detection patterns have a fixed limit of 1 second for each piece of text searched, which this
-  setting doesn't change. It covers only patterns that have no limit of their own.
 
 ## Security tab: protecting your stored information
 

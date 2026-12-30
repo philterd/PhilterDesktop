@@ -94,6 +94,8 @@ All notable changes to Philter Desktop are recorded here, newest first.
 - **Fixed:** when a detection pattern takes too long, such as an inefficient custom identifier, redaction fails
   and says so. Before, the pattern was skipped, which left what it would have found readable, and the
   redaction still reported success.
+- **Removed:** the **Maximum time for one detection pattern** setting, which had no effect on detection. The
+  limit is always 1 second.
 - **Improved:** **View Details** shows the full reason a document, or its leftover check, failed.
 - **Fixed:** a strategy condition on the matched text or context needs a value. An empty *equals* value
   never matched, so the strategy left every value unredacted.
