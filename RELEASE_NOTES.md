@@ -10,6 +10,8 @@ All notable changes to Philter Desktop are recorded here, newest first.
   replaced it, with a filter box.
 - **New:** **Edit JSON** in the Policy Editor opens the policy's JSON for editing. **Save** checks the
   JSON and the policy before saving, and points to any problem so it can be fixed.
+- **New:** an administrator can license Philter Desktop for everyone on a computer with one license file. See
+  [Licensing many computers at once](https://philterd.github.io/PhilterDesktop/licensing/#licensing-many-computers-at-once).
 
 - **Changed:** **Redact with Preview** now opens a small window for choosing the document: click
   **Browse…** or drop a file on it.

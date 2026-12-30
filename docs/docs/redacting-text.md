@@ -27,5 +27,10 @@ are removed so they cannot carry unredacted content into the output, and any **r
     Desktop notices an `.rtf` with these parts, it flags the redaction for review (in the queue's
     Leftovers column, the watched-folder log, and on the command line).
 
+!!! warning "Text in pictures isn't redacted"
+    Pictures in an `.rtf` are copied into the redacted file **unchanged**. Text shown in one, such as a pasted
+    scan or screenshot, isn't read or redacted, and the leftover check doesn't look there. Remove such
+    pictures before you share the file.
+
 For adding files to the queue, previewing, adjusting, verifying, and reporting on a redaction, see
 [Redacting Documents](redacting-documents.md).

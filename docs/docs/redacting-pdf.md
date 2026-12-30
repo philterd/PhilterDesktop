@@ -47,6 +47,13 @@ standard ID), a **PDF region** can black it out automatically; see below. For a 
 **repeats across pages** — even at different positions — the experimental **Redact recurring images**
 setting can cover it automatically (see [below](#automatically-covering-recurring-images-experimental)).
 
+!!! warning "Text in a small picture isn't read"
+    On a page that has ordinary text, Philter Desktop reads the text inside pictures only when they cover at
+    least **half of the page**. Text in a smaller one, such as a pasted ID card or screenshot, stays readable
+    in the redacted PDF. Look for pictures when you review the file, and cover them with **Modify Redaction**.
+    To have smaller ones read, lower **Also OCR a text page when images cover at least** in
+    [Settings → PDF](settings.md#advanced-settings), which makes redaction slower.
+
 ## Comments, sticky notes, and form fields
 
 A PDF can carry text outside the page itself — **annotations** (sticky notes, comments, free-text

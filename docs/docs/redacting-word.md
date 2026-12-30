@@ -41,6 +41,11 @@ information there is scanned and removed while the field itself is left in place
 inside the instruction is replaced; a field with nothing sensitive (such as a page number or date) is
 untouched.
 
+!!! warning "Text in pictures isn't redacted"
+    Pictures in a Word document are copied into the redacted file **unchanged**. Text shown in one, such as a
+    pasted scan or screenshot, isn't read or redacted, and the leftover check doesn't look there. Remove such
+    pictures before you share the file.
+
 ## Hidden information is cleaned up too
 
 For Word (`.docx`) files, Philter Desktop also cleans up hidden information in the redacted copy by

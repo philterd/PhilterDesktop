@@ -49,6 +49,12 @@ option on to strip that too.
     Whenever a redacted email still carries **attachments or inline images**, **the leftover check adds a
     warning** reminding you that their content wasn't inspected — so review the original before sharing.
 
+!!! warning "Bounce messages can keep the recipient's address"
+    A message saying that an email **couldn't be delivered** often includes a delivery report, which names the
+    recipient. Philter Desktop doesn't redact that report. The address stays in the redacted file even with
+    **Remove attachments from redacted email** on, and the leftover check doesn't warn you. Don't share a
+    redacted bounce message as an `.eml`. Print it to PDF, redact the PDF, and share that instead.
+
 ## Outlook `.msg` files become `.eml`
 
 Outlook `.msg` files are saved in a different format after redaction: **a redacted `.msg` is saved as
