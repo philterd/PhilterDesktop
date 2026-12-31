@@ -80,6 +80,18 @@ namespace PhilterDesktop
             return letters >= MinCharsToJudge && (double)vowels / letters < MinVowelFraction;
         }
 
+        /// <summary>
+        /// True when a single line is certainly unmapped glyph IDs, however short: they put control characters
+        /// where the spaces and digits are, and have no real spaces or lowercase letters. One at either end can be
+        /// a bullet in front of real text. A code such as a tax number has few vowels too, so those aren't
+        /// considered. When unsure this returns false, since dropping real text could leave a value readable.
+        /// </summary>
+        public static bool IsUnmapped(string? line)
+        {
+            string text = (line ?? string.Empty).Trim();
+            return text.Skip(1).SkipLast(1).Any(char.IsControl) && !text.Any(c => c == ' ' || char.IsLower(c));
+        }
+
         /// <summary>1-based numbers of the pages in <paramref name="lines"/> whose text is unreadable.</summary>
         public static IReadOnlyList<int> UnreadablePages(IEnumerable<PdfLine> lines) =>
             lines.GroupBy(l => l.PageNumber)

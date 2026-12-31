@@ -53,10 +53,10 @@ namespace PhilterDesktop
         /// <summary>Use the PDF text layer only (a normal digital page).</summary>
         TextOnly,
 
-        /// <summary>OCR the page and use only the OCR text (a scanned/text-less page).</summary>
+        /// <summary>OCR the page and use only the OCR text (a page with no text, or none that can be read).</summary>
         Replace,
 
-        /// <summary>Use the text layer <b>and</b> OCR (a page with real text over a large scanned image).</summary>
+        /// <summary>Use the text layer <b>and</b> OCR (a page with little text, or with text and a large image).</summary>
         Merge
     }
 
@@ -64,8 +64,10 @@ namespace PhilterDesktop
     /// An <see cref="ITextExtractor"/> that reads a PDF's text layer first and adds on-device OCR (via
     /// <see cref="OcrEngine"/>) where it's needed:
     /// <list type="bullet">
-    ///   <item>a page whose text is too <b>sparse</b> to be its real content (scanned, or only a stray
-    ///   header of real text) is OCR'd instead of using its text layer;</item>
+    ///   <item>a page with no text (scanned) is OCR'd;</item>
+    ///   <item>a page with very <b>little</b> text is OCR'd <b>in addition to</b> its text layer: it can be a
+    ///   scan with a stray header of real text, or just a short page, whose own text is exact where OCR can
+    ///   misread it;</item>
     ///   <item>a page that has real text <b>and</b> a large embedded image (a scan with a digital
     ///   header/letterhead) is OCR'd <b>in addition to</b> its text layer, so PII baked into the image is
     ///   still found while the accurate digital text is kept.</item>
@@ -81,13 +83,21 @@ namespace PhilterDesktop
         // Render scanned pages at a high DPI for OCR quality (independent of the redaction render DPI).
         private const int OcrDpi = 300;
 
+        // Goes between a page's own text and what OCR read. The engine detects in a page's lines as one text, and
+        // without it the last line of one reading could be matched together with the first line of the other. It is
+        // long enough that a word such as "passport" in one isn't taken as being near a number in the other.
+        private const string ReadingSeparator = "| | | | | | | | | |";
+
+        /// <summary>After <see cref="GetLines"/>, the own text of the pages that were also read with OCR.</summary>
+        public List<PdfLine> TextReadBothWays { get; } = new();
+
         private readonly PdfTextExtractor _textLayer = new();
         private readonly double _minTextCoverage;
         private readonly double _minImageCoverage;
 
         /// <param name="minTextCoverage">
-        ///     A page whose text-layer glyphs cover less than this fraction of the page is treated as
-        ///     scanned and OCR'd (replacing its text). Biased low: over-OCR costs time, under-OCR misses PII.
+        ///     A page whose text-layer glyphs cover less than this fraction of the page can be a scan, so it
+        ///     is OCR'd (merged with any text it has). Over-OCR costs time, under-OCR misses PII.
         /// </param>
         /// <param name="minImageCoverage">
         ///     A page that still has real text but whose embedded images cover at least this fraction of
@@ -133,6 +143,7 @@ namespace PhilterDesktop
 
         public IReadOnlyList<PdfLine> GetLines(byte[] document)
         {
+            TextReadBothWays.Clear();
             Dictionary<int, List<PdfLine>> byPage = _textLayer.GetLines(document)
                 .GroupBy(l => l.PageNumber)
                 .ToDictionary(g => g.Key, g => g.ToList());
@@ -157,7 +168,10 @@ namespace PhilterDesktop
                         result.AddRange(OcrPage(document, page, engine!));
                         break;
                     case OcrPageMode.Merge:
+                        pageLines.RemoveAll(l => PdfTextLayerQuality.IsUnmapped(l.Text));
+                        TextReadBothWays.AddRange(pageLines);
                         result.AddRange(pageLines);                  // keep accurate digital text
+                        result.Add(new PdfLine(page, ReadingSeparator, new CharBox?[ReadingSeparator.Length]));
                         result.AddRange(OcrPage(document, page, engine!)); // + OCR to catch image PII
                         break;
                     default:
@@ -188,10 +202,13 @@ namespace PhilterDesktop
                 return textArea <= 0 ? OcrPageMode.Replace : OcrPageMode.TextOnly;
             }
 
-            double textCoverage = textArea / pageAreaPts;
-            if (textCoverage < minTextCoverage)
+            if (textArea <= 0)
             {
-                return OcrPageMode.Replace; // scanned / essentially empty of real text
+                return OcrPageMode.Replace; // scanned
+            }
+            if (textArea / pageAreaPts < minTextCoverage)
+            {
+                return OcrPageMode.Merge; // a scan with a stray header, or a short page
             }
             if (imageCoverage >= minImageCoverage)
             {

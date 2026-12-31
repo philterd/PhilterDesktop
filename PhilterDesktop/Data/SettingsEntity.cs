@@ -195,7 +195,7 @@ namespace PhilterData
 
         /// <summary>
         /// Advanced OCR tuning: a PDF page whose text-layer glyphs cover less than this fraction of the
-        /// page is treated as scanned and OCR'd. Lower = OCR fewer pages. Default 0.01 (1%).
+        /// page is also OCR'd, since it can be a scan. Lower = OCR fewer pages. Default 0.01 (1%).
         /// </summary>
         public double OcrTextCoverageThreshold { get; set; } = 0.01;
 

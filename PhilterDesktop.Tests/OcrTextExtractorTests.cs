@@ -34,9 +34,177 @@ namespace PhilterDesktop.Tests
         public void DecideMode_EmptyPage_Replace() =>
             Assert.Equal(OcrPageMode.Replace, HybridTextExtractor.DecideMode(0, LetterArea, 0, MinText, MinImage));
 
+        // It can be a scan with a stray header, or just a short page whose own text is exact.
         [Fact]
-        public void DecideMode_StrayText_Replace() =>
-            Assert.Equal(OcrPageMode.Replace, HybridTextExtractor.DecideMode(StrayText, LetterArea, 0, MinText, MinImage));
+        public void DecideMode_LittleText_Merge() =>
+            Assert.Equal(OcrPageMode.Merge, HybridTextExtractor.DecideMode(StrayText, LetterArea, 0, MinText, MinImage));
+
+        // Issue #89: OCR reads the last letter of this tax code as a zero, so the pattern didn't match it.
+        [SkippableFact]
+        public async Task ShortPage_KeepsItsOwnText_AndListsEachValueOnce()
+        {
+            Skip.If(OcrEngine.TryCreateFromUserProfileLanguages() is null,
+                "No OCR language is available on this machine.");
+
+            byte[] pdf = MinimalPdf.Pages(("Codice fiscale : ABCDEF64H27L999O\nSSN 123-45-6789", false));
+            var policy = new Phileas.Policy.Policy
+            {
+                Name = "short",
+                Identifiers = new Phileas.Policy.Identifiers
+                {
+                    Ssn = new Phileas.Policy.Filters.Ssn(),
+                    CustomIdentifiers = new List<Phileas.Policy.Filters.Identifier>
+                    {
+                        new() { Pattern = "[A-Z]{6}[0-9]{2}[A-Z][0-9]{2}[A-Z][0-9]{3}[A-Z]", Classification = "tax" }
+                    }
+                }
+            };
+
+            var lines = new HybridTextExtractor().GetLines(pdf);
+            var (_, spans) = await RedactionService.RedactPdfBytesAsync(pdf, policy, "ctx", ocrScannedPdfs: true);
+
+            Assert.Equal(2, lines.Count(l => l.Text.Contains("123-45-6789"))); // from the page, and from OCR
+            Assert.Equal(new[] { "123-45-6789", "ABCDEF64H27L999O" }, spans.Select(s => s.Text).Order());
+        }
+
+        private static Phileas.Model.Span PdfSpan(string text, double left, double right, int page = 1, double bottom = 100, double height = 10) => new()
+        {
+            Text = text, PageNumber = page, LowerLeftX = left, UpperRightX = right, LowerLeftY = bottom, UpperRightY = bottom + height,
+            CharacterStart = 0, CharacterEnd = text.Length
+        };
+
+        // The line that a match in the page's own text came from.
+        private static PdfLine OwnLine(Phileas.Model.Span s) => new(s.PageNumber, s.Text,
+            Enumerable.Repeat<CharBox?>(new CharBox(s.LowerLeftX, s.LowerLeftY, s.UpperRightX, s.UpperRightY), s.Text.Length).ToArray());
+
+        // Matches in the page's own text, then what OCR found.
+        private static List<PhilterData.RedactionSpanEntity> Map(Phileas.Model.Span[] own, params Phileas.Model.Span[] ocr) =>
+            RedactionService.MapPdfSpans(own.Concat(ocr).ToList(), own.Select(OwnLine).ToList());
+
+        // Otherwise removing one of them would leave the other's box on the value.
+        [Theory]
+        [InlineData("ABCDEF64H27L999O", "ABCDEF64H27L9990")]
+        [InlineData("a@b.com", "a@b . com")]
+        [InlineData("Williams", "Williarns")] // a misread that is longer
+        public void SamePlace_IsListedOnce_WithThePagesOwnText(string own, string ocr)
+        {
+            var only = Assert.Single(Map(new[] { PdfSpan(own, 100, 150) }, PdfSpan(ocr, 95, 149, bottom: 98, height: 13)));
+
+            Assert.Equal(own, only.Text);
+            Assert.Equal((95.0, 98.0, 150.0, 111.0), (only.LowerLeftX, only.LowerLeftY, only.UpperRightX, only.UpperRightY));
+        }
+
+        // The entry names all that it covers.
+        [Fact]
+        public void OcrFindsMore_IsListedOnce_WithTheOcrText() =>
+            Assert.Equal("John Smith", Assert.Single(Map(new[] { PdfSpan("Smith", 125, 150) }, PdfSpan("John Smith", 99, 151))).Text);
+
+        [Fact]
+        public void OneReadingInTwoPieces_IsListedOnce()
+        {
+            var merged = Map(new[] { PdfSpan("John", 100, 120), PdfSpan("other", 300, 340), PdfSpan("Smith", 125, 150) }, PdfSpan("John Smith", 99, 151));
+
+            Assert.Equal(new[] { "John Smith", "other" }, merged.Select(s => s.Text));
+            Assert.Equal(new[] { 0, 1 }, merged.Select(s => s.Order));
+        }
+
+        // On a tilted scan, a long match has a tall box, which can cover a short value on the next line.
+        [Fact]
+        public void ValueUnderATallBox_KeepsItsOwnEntry()
+        {
+            var address = PdfSpan("1 Main Street, Springfield", 50, 350, bottom: 95, height: 30);
+            var ssn = PdfSpan("123-45-6789", 280, 340);
+
+            Assert.Equal(2, Map(Array.Empty<Phileas.Model.Span>(), address, ssn).Count);
+            Assert.Equal(2, Map(new[] { address }, ssn).Count);
+            Assert.Equal(2, Map(new[] { ssn }, address).Count);
+        }
+
+        [Fact]
+        public void OtherMatches_AreListedSeparately()
+        {
+            var own = PdfSpan("a", 100, 150);
+            var comment = PdfSpan("a", 0, 0, height: 0); // no place on the page
+            comment.LowerLeftY = comment.UpperRightY = 0;
+
+            Assert.Equal(2, Map(new[] { own }, PdfSpan("a", 100, 150, page: 2)).Count);
+            Assert.Equal(2, Map(new[] { own }, PdfSpan("a", 140, 190)).Count);              // only touching
+            Assert.Equal(2, Map(new[] { own }, PdfSpan("a", 100, 150, bottom: 300)).Count); // another line
+            Assert.Equal(2, Map(new[] { comment }, comment).Count);
+            Assert.Equal(2, Map(new[] { own, PdfSpan("b", 100, 150) }).Count);              // both in the page's own text
+        }
+
+        [Theory]
+        [InlineData("3DWLHQW\u0003YLVLW", true)]
+        [InlineData("\u0002 CODICE FISCALE: ABCDEF64H27L999O", false)] // only the bullet has no mapping
+        [InlineData("\u0002ABCDEF64H27L999O", false)]
+        [InlineData("ABCDEF64H27L999O", false)]
+        [InlineData("Patient\u0003visit", false)]
+        public void IsUnmapped_NeedsMoreThanAStrayCharacter(string line, bool expected) =>
+            Assert.Equal(expected, PdfTextLayerQuality.IsUnmapped(line));
+
+        // The engine draws a box for each reading, and OCR's was drawn last, with the replacement for its misread value.
+        [SkippableFact]
+        public async Task ReplacementShownInThePdf_IsTheOneInTheList()
+        {
+            Skip.If(OcrEngine.TryCreateFromUserProfileLanguages() is null,
+                "No OCR language is available on this machine.");
+            byte[] pdf = MinimalPdf.Pages(("Codice fiscale : ABCDEF64H27L999O", false));
+            var policy = new Phileas.Policy.Policy
+            {
+                Name = "shown",
+                Identifiers = new Phileas.Policy.Identifiers
+                {
+                    CustomIdentifiers = new List<Phileas.Policy.Filters.Identifier>
+                    {
+                        new() { Pattern = "[A-Z0-9]{16}", Strategies = new() { new() { Strategy = "LAST_4" } } }
+                    }
+                }
+            };
+            policy.Config.Pdf.ShowReplacement = true;
+
+            var (output, spans) = await RedactionService.RedactPdfBytesAsync(pdf, policy, "ctx", ocrScannedPdfs: true);
+            byte[] fromList = await RedactionService.ApplyPdfSpansToBytesAsync(pdf, spans, policy);
+
+            Assert.Equal("999O", Assert.Single(spans).Replacement);
+            Assert.Equal(Pixels(fromList), Pixels(output));
+        }
+
+        private static byte[] Pixels(byte[] pdf)
+        {
+            using SKBitmap page = PDFtoImage.Conversion.ToImage(pdf, page: 0, options: new PDFtoImage.RenderOptions(Dpi: 100));
+            return page.Bytes;
+        }
+
+        // The last line of the page's own text comes just before the first line that OCR read.
+        [SkippableFact]
+        public async Task ShortPage_DoesNotMatchAcrossTheTwoReadings()
+        {
+            Skip.If(OcrEngine.TryCreateFromUserProfileLanguages() is null,
+                "No OCR language is available on this machine.");
+            var policy = new Phileas.Policy.Policy
+            {
+                Name = "age",
+                Identifiers = new Phileas.Policy.Identifiers { Age = new Phileas.Policy.Filters.Age() }
+            };
+
+            var (_, spans) = await RedactionService.RedactPdfBytesAsync(
+                MinimalPdf.Pages(("Years of service\nThank you for everything\n12", false)), policy, "ctx", ocrScannedPdfs: true);
+
+            Assert.Empty(spans);
+        }
+
+        // Text in a font with no character mapping is gibberish, so only what OCR read is used.
+        [SkippableFact]
+        public void ShortPage_WithUnmappedText_UsesOnlyOcr()
+        {
+            Skip.If(OcrEngine.TryCreateFromUserProfileLanguages() is null,
+                "No OCR language is available on this machine.");
+
+            var lines = new HybridTextExtractor().GetLines(MinimalPdf.Pages(("Patient visit notes", true)));
+
+            Assert.DoesNotContain(lines, l => l.Text.Contains("DWLHQW"));
+        }
 
         [Fact]
         public void DecideMode_RealText_NoImage_TextOnly() =>

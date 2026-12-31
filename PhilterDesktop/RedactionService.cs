@@ -527,15 +527,21 @@ namespace PhilterDesktop
             return list;
         }
 
-        private static List<RedactionSpanEntity> MapPdfSpans(IList<Span> spans)
+        /// <summary>
+        /// Maps the engine's PDF spans to list entries. A page read both from its own text and with OCR gives the
+        /// same value twice, and OCR can misread it or find more or less of it. Those are listed once, with a box
+        /// that covers both, so that removing the entry in the preview or Modify Redaction uncovers the value.
+        /// Matches from the same reading are different values, so they always stay separate.
+        /// </summary>
+        /// <param name="ownText">The lines of the page's own text, on the pages that were read both ways.</param>
+        internal static List<RedactionSpanEntity> MapPdfSpans(IList<Span> spans, IReadOnlyList<PdfLine>? ownText = null)
         {
             var list = new List<RedactionSpanEntity>();
-            int order = 0;
+            var own = new HashSet<RedactionSpanEntity>();
             foreach (Span s in spans)
             {
                 var entity = new RedactionSpanEntity
                 {
-                    Order = order++,
                     ParagraphIndex = -1,
                     Text = s.Text ?? string.Empty,
                     Replacement = s.Replacement ?? string.Empty,
@@ -548,8 +554,64 @@ namespace PhilterDesktop
                 };
                 SpanExplanation.Populate(entity, s);
                 list.Add(entity);
+                if (ownText?.Any(line => IsFrom(line, s)) == true)
+                {
+                    own.Add(entity);
+                }
+            }
+
+            foreach (RedactionSpanEntity ocr in own.Count == 0 ? new() : list.Where(e => !own.Contains(e)).ToList())
+            {
+                List<RedactionSpanEntity> same = list.FindAll(e => own.Contains(e) && IsSamePlace(e, ocr));
+                if (same.Count == 0)
+                {
+                    continue;
+                }
+                // The page's own text is exact, so it is the one listed unless OCR's match covers more: several
+                // matches, or text beyond the only one. OCR boxes have a margin, which is less than their height.
+                double height = ocr.UpperRightY - ocr.LowerLeftY;
+                bool ocrHasMore = same.Count > 1
+                    || ocr.LowerLeftX < same[0].LowerLeftX - height || ocr.UpperRightX > same[0].UpperRightX + height;
+                RedactionSpanEntity kept = ocrHasMore ? ocr : same[0];
+
+                same.Add(ocr);
+                (kept.LowerLeftX, kept.LowerLeftY, kept.UpperRightX, kept.UpperRightY) = (
+                    same.Min(e => e.LowerLeftX), same.Min(e => e.LowerLeftY),
+                    same.Max(e => e.UpperRightX), same.Max(e => e.UpperRightY));
+                int at = list.FindIndex(same.Contains);
+                list.RemoveAll(same.Contains);
+                list.Insert(at, kept);
+                own.Add(kept);
+            }
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                list[i].Order = i;
             }
             return list;
+        }
+
+        // Whether a span is a match in this line: it has the line's text and position.
+        private static bool IsFrom(PdfLine line, Span s)
+        {
+            if (line.PageNumber != s.PageNumber || s.CharacterStart < 0 || s.CharacterEnd > line.Text.Length
+                || s.CharacterEnd <= s.CharacterStart || line.Text[s.CharacterStart..s.CharacterEnd] != s.Text)
+            {
+                return false;
+            }
+            List<CharBox> boxes = line.CharBoxes.Skip(s.CharacterStart).Take(s.CharacterEnd - s.CharacterStart).OfType<CharBox>().ToList();
+            return boxes.Count > 0 && boxes.Min(b => b.Left) == s.LowerLeftX && boxes.Min(b => b.Bottom) == s.LowerLeftY;
+        }
+
+        // On the same page and the same line, sharing more than half of the narrower one. The heights must agree
+        // too: on a tilted scan a long match has a tall box, which can cover a short value on the next line.
+        private static bool IsSamePlace(RedactionSpanEntity a, RedactionSpanEntity b)
+        {
+            double width = Math.Min(a.UpperRightX, b.UpperRightX) - Math.Max(a.LowerLeftX, b.LowerLeftX);
+            double height = Math.Min(a.UpperRightY, b.UpperRightY) - Math.Max(a.LowerLeftY, b.LowerLeftY);
+            return a.PageNumber == b.PageNumber && width > 0 && height > 0
+                && width > Math.Min(a.UpperRightX - a.LowerLeftX, b.UpperRightX - b.LowerLeftX) / 2
+                && height > Math.Max(a.UpperRightY - a.LowerLeftY, b.UpperRightY - b.LowerLeftY) / 2;
         }
 
         // --- Re-apply ---------------------------------------------------------
@@ -651,7 +713,7 @@ namespace PhilterDesktop
 
             // When the OCR setting is on, use a hybrid extractor that OCRs scanned (text-layer-less)
             // pages so their PII is detected; otherwise the default text-layer extractor is used.
-            Phileas.Services.Pdf.ITextExtractor? pdfExtractor = null;
+            HybridTextExtractor? pdfExtractor = null;
             if (ocrScannedPdfs)
             {
                 var hybrid = new HybridTextExtractor(ocrTextCoverage, ocrImageCoverage);
@@ -674,7 +736,14 @@ namespace PhilterDesktop
 
             BinaryDocumentFilterResult result = await Task.Run(() =>
                 filterService.FilterPdf(policy, context, input, pdfExtractor));
-            return (result.Document, MapPdfSpans(result.Spans));
+            List<RedactionSpanEntity> mapped = MapPdfSpans(result.Spans, pdfExtractor?.TextReadBothWays);
+
+            // The engine has drawn a box for each reading, which is fine for plain boxes. One that shows its
+            // replacement could show OCR's instead of the listed one, so draw it again from the list.
+            byte[] redacted = policy.Config.Pdf.ShowReplacement && mapped.Count < result.Spans.Count
+                ? await ApplyPdfSpansToBytesAsync(input, mapped, policy, filterService, pdfOutputQuality: pdfOutputQuality)
+                : result.Document;
+            return (redacted, mapped);
         }
 
         /// <summary>

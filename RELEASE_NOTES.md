@@ -76,6 +76,9 @@ any policy that:
 - **Fixed:** with OCR on, redaction boxes on scanned PDFs could leave part of the text visible. A
   character next to punctuation, such as the last digit of *987654321012;*, could stay uncovered, and on
   a slightly tilted scan boxes could land beside the text. Boxes now cover the text with a small margin.
+- **Fixed:** with OCR on, a PDF page with only a few lines of text, such as a short letter, was read only with
+  OCR. A misread character, such as a zero for the letter *O*, could leave a value readable. The page's own
+  text is now used too. Redact short PDFs you did with an earlier version again.
 - **Changed:** a policy's **Description** is now part of the policy, so **Export** includes it and **Import**
   brings it back. Before, exported files left it out. If you share policies, check their descriptions first.
 - **Changed:** when the leftover check finds nothing, the redaction report says that this isn't a guarantee,

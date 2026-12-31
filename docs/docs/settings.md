@@ -177,7 +177,8 @@ the wrong value can make redaction slower or cause pages to be read the wrong wa
 you have a specific problem and understand the trade-off.
 
 - **Treat a page as scanned when its text covers under … %** (default **1%**). If the real text on a
-  page fills less than this share of the page, the page is treated as scanned and read with OCR. Raise
+  page fills less than this share of the page, the page is treated as scanned and read with OCR, as well
+  as from any real text it has. Raise
   it to OCR more pages (slower, but less likely to miss a mostly-scanned page); lower it to OCR fewer.
 - **Also OCR a text page when images cover at least … %** (default **50%**). Even when a page has real
   text, if pictures cover at least this share of it, Philter Desktop also OCRs the page to catch any
