@@ -2,6 +2,8 @@
 
 All notable changes to Philter Desktop are recorded here, newest first.
 
+## 1.6.0 — Unreleased
+
 ## 1.5.0 — 2026-12-31
 
 **Review your policies.** Some changes affect what your existing policies redact. The details are below. Check
