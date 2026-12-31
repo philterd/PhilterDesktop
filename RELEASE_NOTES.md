@@ -8,6 +8,11 @@ All notable changes to Philter Desktop are recorded here, newest first.
 any policy that:
 
 - uses the **State Abbreviation** filter, which was removed. State codes such as *TX* are no longer redacted.
+- looks for **first names, surnames, cities, or counties**. Ones that are also common words, such as *Brown* or
+  *Phoenix*, are redacted only where they're used as a name or place. In a spreadsheet, check city columns.
+- looks for **driver's licenses**. One with only digits needs a word such as *License* nearby.
+- looks for **street addresses** or **zip codes**. An address split across two lines, or a zip code joined by a
+  hyphen to what comes before it, is no longer redacted.
 - looks for **passport numbers**. Those that aren't nine digits need a word such as *Passport* nearby.
 - has **strategy conditions**. Upper and lower case can matter now, and redaction fails for a policy with a
   condition that is no longer accepted. **Population** works only on **Zip Code**.
@@ -16,7 +21,8 @@ any policy that:
 - has **custom identifiers**. The default replacement is now `{{{REDACTED-id}}}`, and redaction fails if a
   pattern takes too long.
 - was made from the **Legal court filing** template. Turn on **EIN** and **ITIN** in it.
-- was **imported or edited by hand**. Open it in the Policy Editor, which lists settings that are ignored.
+- was **imported or edited by hand**. Open it in the Policy Editor, which lists settings that are ignored. A
+  pattern for values to ignore must now match the whole value.
 - should find **medical record numbers** or the other new medical filters, which are off in existing policies.
 
 - **New:** **Find & Redact** and **Redact Spreadsheet** have a box that says **Or drag a file here**.
@@ -50,6 +56,22 @@ any policy that:
   replacement everywhere in a document, instead of a different one each time, and a random date shift moves
   every date in it by the same number of days. A reader can now tell that two mentions are the same person or
   number. Review policies that use random replacements with this option off.
+- **Changed:** the **First Name**, **Surname**, **City**, and **County** filters redact a name that is also a
+  common word only where it is used as a name or place, so *May* in *She may pay* is no longer redacted.
+  *Mr. Brown called* and *He lives in Phoenix* still are, but *Brown was seen today* and *The Phoenix office*
+  aren't. A city such as *Phoenix* alone in a spreadsheet cell, or after *City:*, isn't either. To always redact
+  a name, add it to an **Always Redact** list.
+- **Changed:** a driver's license number with only digits is redacted only near a word such as *License* or *DL*,
+  so other nine-digit numbers are left alone. More states' formats are found.
+- **Changed:** a street address split in the middle across two lines is no longer redacted, and neither are five
+  digits joined by a hyphen to a letter or digit before them, such as *90210* in *A-90210*, as a zip code.
+- **Changed:** a pattern for values to ignore, from an imported policy or edited JSON, must match the whole
+  value. Before, *123* also ignored *123-45-6789*. Add `.*` where the rest can be anything.
+- **Changed:** **Keep the last 4 characters** redacts dates, zip codes, and names found by name detection
+  completely. Before, it left the year of a date, and most of a zip code or name, readable.
+- **Improved:** more amounts of money are redacted, such as *€1,234.56* and *5,000 euros*, and dates before 1900.
+  Numbers shaped like a date, such as *20.30.40*, are now redacted as dates. *500 CHF* no longer is, but
+  *500.00 CHF* is.
 - **Changed:** passport numbers other than nine-digit ones are redacted only near a word such as
   *Passport*.
 - **Changed:** custom identifiers are replaced with `{{{REDACTED-id}}}` by default instead of
