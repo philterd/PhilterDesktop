@@ -4,6 +4,21 @@ All notable changes to Philter Desktop are recorded here, newest first.
 
 ## 1.5.0 — 2026-12-30
 
+**Review your policies.** Some changes affect what your existing policies redact. The details are below. Check
+any policy that:
+
+- uses the **State Abbreviation** filter, which was removed. State codes such as *TX* are no longer redacted.
+- looks for **passport numbers**. Those that aren't nine digits need a word such as *Passport* nearby.
+- has **strategy conditions**. Upper and lower case can matter now, and redaction fails for a policy with a
+  condition that is no longer accepted. **Population** works only on **Zip Code**.
+- uses **random replacements** or date shifts with **Replace consistently across document contexts** off. A
+  value now gets the same replacement everywhere in a document.
+- has **custom identifiers**. The default replacement is now `{{{REDACTED-id}}}`, and redaction fails if a
+  pattern takes too long.
+- was made from the **Legal court filing** template. Turn on **EIN** and **ITIN** in it.
+- was **imported or edited by hand**. Open it in the Policy Editor, which lists settings that are ignored.
+- should find **medical record numbers** or the other new medical filters, which are off in existing policies.
+
 - **New:** **Find & Redact** and **Redact Spreadsheet** have a box that says **Or drag a file here**.
   Drop a document on it instead of using **Browse…**.
 - **New:** **View Entries** in the **Contexts** window lists each original value saved in a context and what
